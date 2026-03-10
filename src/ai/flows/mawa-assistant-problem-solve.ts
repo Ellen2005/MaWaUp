@@ -38,10 +38,29 @@ export type MawaAssistantProblemSolveOutput = z.infer<
   typeof MawaAssistantProblemSolveOutputSchema
 >;
 
+export type MawaAssistantProblemSolveResult =
+  | {
+      success: true;
+      data: MawaAssistantProblemSolveOutput;
+    }
+  | {
+      success: false;
+      error: string;
+    };
+
 export async function mawaAssistantProblemSolve(
   input: MawaAssistantProblemSolveInput
-): Promise<MawaAssistantProblemSolveOutput> {
-  return mawaAssistantProblemSolveFlow(input);
+): Promise<MawaAssistantProblemSolveResult> {
+  try {
+    const output = await mawaAssistantProblemSolveFlow(input);
+    return { success: true, data: output };
+  } catch (e: any) {
+    console.error('Error in mawaAssistantProblemSolve:', e);
+    if (e.message && e.message.includes('RESOURCE_EXHAUSTED')) {
+        return { success: false, error: 'API rate limit exceeded. Please try again in a few minutes.' };
+    }
+    return { success: false, error: 'An unexpected error occurred while processing your request.' };
+  }
 }
 
 const mawaAssistantProblemSolvePrompt = ai.definePrompt({

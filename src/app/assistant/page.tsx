@@ -29,7 +29,8 @@ import {
   MawaAssistantSummarizeExplainOutput,
 } from '@/ai/flows/mawa-assistant-summarize-explain';
 import {
-  mawaAssistantProblemSolve
+  mawaAssistantProblemSolve,
+  MawaAssistantProblemSolveResult,
 } from '@/ai/flows/mawa-assistant-problem-solve';
 import {
   mawaAssistantGenerateFlashcards,
@@ -266,16 +267,19 @@ function ProblemSolverTab() {
     setIsSolved(false);
     const firstUserMessage: Message = { role: 'user', content: initialProblem };
     setMessages([firstUserMessage]);
-    try {
-      const output = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history: [] });
-      setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
-      if (output.isComplete) {
-        setIsSolved(true);
-      }
-    } catch (error) {
-      console.error('Error in Problem Solver:', error);
-      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to start solver session.' });
-      setMessages([]);
+    
+    const result = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history: [] });
+
+    if (result.success) {
+        const output = result.data;
+        setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
+        if (output.isComplete) {
+            setIsSolved(true);
+        }
+    } else {
+        console.error('Error in Problem Solver:', result.error);
+        toast({ variant: 'destructive', title: 'An error occurred', description: result.error || 'Failed to start solver session.' });
+        setMessages([]);
     }
     setIsLoading(false);
   };
@@ -298,16 +302,18 @@ function ProblemSolverTab() {
     const history = newMessages.slice(1);
     const problemDesc = messages[0]?.content || initialProblem;
 
-    try {
-      const output = await mawaAssistantProblemSolve({ problemDescription: problemDesc, history });
-      setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
-      if (output.isComplete) {
-        setIsSolved(true);
-        toast({ title: 'Congratulations!', description: 'You solved the problem!' });
-      }
-    } catch (error) {
-      console.error('Error replying to solver:', error);
-      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get next step.' });
+    const result = await mawaAssistantProblemSolve({ problemDescription: problemDesc, history });
+    
+    if (result.success) {
+        const output = result.data;
+        setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
+        if (output.isComplete) {
+            setIsSolved(true);
+            toast({ title: 'Congratulations!', description: 'You solved the problem!' });
+        }
+    } else {
+        console.error('Error replying to solver:', result.error);
+        toast({ variant: 'destructive', title: 'An error occurred', description: result.error || 'Failed to get next step.' });
     }
     setIsLoading(false);
   };
