@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +24,8 @@ const mockChat = [
     { sender: 'Bob', message: 'Let\'s do it. I\'m a bit stuck on chapter 3.' },
 ];
 
-export default function StudyRoomPage({ params }: { params: { roomId: string }}) {
+export default function StudyRoomPage() {
+    const params = useParams();
     const [isMicOn, setIsMicOn] = useState(true);
     const [isVideoOn, setIsVideoOn] = useState(true);
     const [chatMessage, setChatMessage] = useState('');
