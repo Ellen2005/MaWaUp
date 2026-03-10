@@ -10,12 +10,12 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import wav from 'wav';
 
-export const MawaTtsInputSchema = z.object({
+const MawaTtsInputSchema = z.object({
   text: z.string().describe('The text to be converted to speech.'),
 });
 export type MawaTtsInput = z.infer<typeof MawaTtsInputSchema>;
 
-export const MawaTtsOutputSchema = z.object({
+const MawaTtsOutputSchema = z.object({
   audio: z.string().describe('The base64 encoded WAV audio data URI.'),
 });
 export type MawaTtsOutput = z.infer<typeof MawaTtsOutputSchema>;
