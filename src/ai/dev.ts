@@ -1,1 +1,9 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/ai-resource-finder-search.ts';
+import '@/ai/flows/mawa-assistant-problem-solve.ts';
+import '@/ai/flows/mawa-assistant-generate-flashcards.ts';
+import '@/ai/flows/mawa-assistant-summarize-explain.ts';
+import '@/ai/flows/ai-knowledge-gap-recommend.ts';
+import '@/ai/flows/dynamic-quiz-generate.ts';
