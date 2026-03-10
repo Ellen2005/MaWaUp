@@ -1,11 +1,10 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, FormEvent } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { CalendarDays, Plus, Trash2 } from "lucide-react";
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -33,19 +32,18 @@ export default function PlannerPage() {
         { id: 1, date: new Date(), title: 'Finish Calculus homework', type: 'assignment' },
         { id: 2, date: new Date(), title: 'Prepare for Physics quiz', type: 'study' },
     ]);
-    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const { toast } = useToast();
 
     const [newEventTitle, setNewEventTitle] = useState('');
-    const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
     const [newEventType, setNewEventType] = useState<EventType>('assignment');
 
-    const handleAddEvent = () => {
-        if (!newEventTitle.trim() || !newEventDate) {
+    const handleAddEvent = (e: FormEvent) => {
+        e.preventDefault();
+        if (!newEventTitle.trim() || !selectedDate) {
             toast({
                 variant: 'destructive',
                 title: 'Missing information',
-                description: 'Please provide a title and date for the event.',
+                description: 'Please provide a title for the event.',
             });
             return;
         }
@@ -53,12 +51,11 @@ export default function PlannerPage() {
         const newEvent: Event = {
             id: Date.now(),
             title: newEventTitle,
-            date: newEventDate,
+            date: selectedDate,
             type: newEventType,
         };
-        setEvents([...events, newEvent]);
+        setEvents(prev => [...prev, newEvent].sort((a,b) => a.date.getTime() - b.date.getTime()));
         setNewEventTitle('');
-        setIsAddDialogOpen(false);
         toast({
             title: 'Event added!',
             description: `Successfully scheduled "${newEvent.title}".`,
@@ -86,7 +83,7 @@ export default function PlannerPage() {
                 </p>
             </div>
             
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-3 gap-6 items-start">
                 <Card className="md:col-span-2">
                     <CardHeader>
                         <CardTitle>Calendar</CardTitle>
@@ -110,69 +107,65 @@ export default function PlannerPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                           <CardTitle>Schedule for {selectedDate ? format(selectedDate, 'PPP') : 'Today'}</CardTitle>
-                            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                                <DialogTrigger asChild>
-                                    <Button size="sm" onClick={() => setNewEventDate(selectedDate || new Date())}>
-                                        <Plus className="h-4 w-4 mr-2" />
-                                        Add Event
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Add a New Event</DialogTitle>
-                                    </DialogHeader>
-                                    <div className="grid gap-4 py-4">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="event-title">Title</Label>
-                                            <Input id="event-title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label>Date</Label>
-                                            <Calendar mode="single" selected={newEventDate} onSelect={setNewEventDate} className="rounded-md border" />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="event-type">Type</Label>
-                                            <Select value={newEventType} onValueChange={(v: EventType) => setNewEventType(v)}>
-                                                <SelectTrigger id="event-type"><SelectValue/></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="assignment">Assignment</SelectItem>
-                                                    <SelectItem value="exam">Exam</SelectItem>
-                                                    <SelectItem value="study">Study Session</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </div>
-                                    <DialogFooter>
-                                        <Button onClick={handleAddEvent}>Save Event</Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        {eventsForSelectedDay.length > 0 ? (
-                            <ul className="space-y-3">
-                                {eventsForSelectedDay.map(event => (
-                                    <li key={event.id} className={`flex items-center justify-between p-3 rounded-lg ${eventTypeStyles[event.type].bg} ${eventTypeStyles[event.type].text}`}>
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-1.5 h-8 rounded-full ${eventTypeStyles[event.type].border.replace('border-', 'bg-')}`}></div>
-                                            <span className="font-medium">{event.title}</span>
-                                        </div>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteEvent(event.id)}>
-                                            <Trash2 className="h-4 w-4" />
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-8">No events for this day.</p>
-                        )}
-                    </CardContent>
-                </Card>
+                <div className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Add Event for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleAddEvent} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="event-title">Title</Label>
+                                    <Input id="event-title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} placeholder="e.g., Chapter 5 revision" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="event-type">Type</Label>
+                                    <Select value={newEventType} onValueChange={(v: EventType) => setNewEventType(v)}>
+                                        <SelectTrigger id="event-type"><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="assignment">Assignment</SelectItem>
+                                            <SelectItem value="exam">Exam</SelectItem>
+                                            <SelectItem value="study">Study Session</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <Button type="submit" className="w-full">
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    Add Event
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                           <CardTitle>Schedule</CardTitle>
+                           <CardDescription>Events for {selectedDate ? format(selectedDate, 'PPP') : 'Today'}</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {eventsForSelectedDay.length > 0 ? (
+                                <ul className="space-y-3">
+                                    {eventsForSelectedDay.map(event => (
+                                        <li key={event.id} className={`flex items-center justify-between p-3 rounded-lg ${eventTypeStyles[event.type].bg} ${eventTypeStyles[event.type].text}`}>
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-1.5 h-8 rounded-full ${eventTypeStyles[event.type].border.replace('border-', 'bg-')}`}></div>
+                                                <span className="font-medium">{event.title}</span>
+                                            </div>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteEvent(event.id)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="text-muted-foreground text-center py-8">No events for this day.</p>
+                            )}
+                        </CardContent>
+                        <CardFooter>
+                            <p className="text-xs text-muted-foreground">Disclaimer: Events are stored in your browser and will be lost on refresh.</p>
+                        </CardFooter>
+                    </Card>
+                </div>
             </div>
         </div>
     );

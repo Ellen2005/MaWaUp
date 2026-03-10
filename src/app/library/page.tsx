@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, Search, Library, Book, FileText, Video, Puzzle, FlaskConical } from 'lucide-react';
+import { Loader2, Search, Library, Book, FileText, Video, Puzzle, FlaskConical, ThumbsUp, MessageCircle, Share2, Upload } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 
@@ -60,7 +60,7 @@ export default function LibraryPage() {
                 </p>
             </div>
 
-            <div className="flex w-full max-w-lg items-center space-x-2 mb-8">
+            <div className="flex w-full max-w-xl items-center space-x-2 mb-8">
                 <Input
                     type="text"
                     placeholder="Search for a topic, e.g., 'Quantum Physics'"
@@ -72,6 +72,10 @@ export default function LibraryPage() {
                 <Button onClick={handleSearch} disabled={isLoading}>
                     {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
                     <span className="sr-only">Search</span>
+                </Button>
+                <Button variant="outline" disabled>
+                    <Upload className="mr-2 h-4 w-4"/>
+                    Upload
                 </Button>
             </div>
 
@@ -96,11 +100,13 @@ export default function LibraryPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <p className="text-muted-foreground">{resource.description}</p>
-                                    <div className="flex gap-2 mt-4">
-                                        <Badge variant="outline">{resource.difficulty}</Badge>
-                                    </div>
                                 </CardContent>
-                                <CardFooter>
+                                <CardFooter className="flex justify-between">
+                                    <div className="flex gap-2 items-center">
+                                        <Button variant="ghost" size="sm" disabled><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
+                                        <Button variant="ghost" size="sm" disabled><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
+                                        <Button variant="ghost" size="sm" disabled><Share2 className="mr-2 h-4 w-4" /> Share</Button>
+                                    </div>
                                     <Button asChild variant="link" className="px-0 text-primary font-semibold">
                                         {/* Using a placeholder link since it's hypothetical */}
                                         <Link href="#">Go to Resource</Link>

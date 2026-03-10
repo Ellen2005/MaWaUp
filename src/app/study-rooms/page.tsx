@@ -1,5 +1,5 @@
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { UsersRound } from "lucide-react";
+import { UsersRound, ScreenShare, MessageSquare, ListTodo } from "lucide-react";
 
 export default function StudyRoomsPage() {
   return (
@@ -13,7 +13,21 @@ export default function StudyRoomsPage() {
             </CardHeader>
             <CardContent>
                 <p className="text-muted-foreground text-lg">The doors are currently closed!</p>
-                <p className="mt-2">Get ready for real-time collaboration with peers, shared notes, collective flashcard decks, and integrated discussion features.</p>
+                <p className="mt-2">This feature is under construction. Get ready for an immersive collaborative experience.</p>
+                <div className="flex justify-center gap-6 text-muted-foreground mt-8">
+                    <div className="flex flex-col items-center gap-2">
+                        <ScreenShare className="h-8 w-8" />
+                        <span>Screen Sharing</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-2">
+                        <MessageSquare className="h-8 w-8" />
+                        <span>Live Chat</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-2">
+                        <ListTodo className="h-8 w-8" />
+                        <span>Shared Tasks</span>
+                    </div>
+                </div>
             </CardContent>
         </Card>
     </div>

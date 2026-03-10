@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, ChangeEvent } from 'react';
 import {
   Card,
   CardContent,
@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import {
   Carousel,
   CarouselContent,
@@ -20,7 +21,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
-import { Loader2, Sparkles, Wand2 } from 'lucide-react';
+import { Loader2, Sparkles, Wand2, Upload, FileText, Bot } from 'lucide-react';
 import {
   mawaAssistantSummarizeExplain,
   MawaAssistantSummarizeExplainOutput,
@@ -34,26 +35,54 @@ import {
   MawaAssistantGenerateFlashcardsOutput,
 } from '@/ai/flows/mawa-assistant-generate-flashcards';
 import { useToast } from '@/hooks/use-toast';
+import { MawaChatbot } from './mawa-chatbot';
+
+function FileUploadArea({ onFileChange, fileName }: { onFileChange: (e: ChangeEvent<HTMLInputElement>) => void, fileName: string }) {
+    return (
+        <div>
+            <Label htmlFor="file-upload" className="text-sm font-medium">Upload Material (Optional)</Label>
+            <Input id="file-upload" type="file" className="hidden" onChange={onFileChange} accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" />
+            <Button variant="outline" onClick={() => document.getElementById('file-upload')?.click()} className="w-full justify-start gap-2 mt-1.5">
+                <Upload className="h-4 w-4" /> {fileName || 'Upload a file from your device'}
+            </Button>
+            <p className="text-xs text-muted-foreground mt-1">You can also upload from your Knowledge Vault (coming soon).</p>
+        </div>
+    )
+}
 
 function SummarizeAndExplainTab() {
   const [lectureContent, setLectureContent] = useState('');
+  const [mediaContent, setMediaContent] = useState<string | undefined>();
+  const [fileName, setFileName] = useState('');
   const [result, setResult] = useState<MawaAssistantSummarizeExplainOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setMediaContent(loadEvent.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+      setFileName(file.name);
+    }
+  };
+
   const handleSubmit = async () => {
-    if (!lectureContent.trim()) {
+    if (!lectureContent.trim() && !mediaContent) {
       toast({
         variant: 'destructive',
         title: 'Content is required',
-        description: 'Please paste some material to summarize and explain.',
+        description: 'Please paste some material or upload a file to analyze.',
       });
       return;
     }
     setIsLoading(true);
     setResult(null);
     try {
-      const output = await mawaAssistantSummarizeExplain({ lectureContent });
+      const output = await mawaAssistantSummarizeExplain({ lectureContent, mediaContent });
       setResult(output);
     } catch (error) {
       console.error('Error in Summarize & Explain:', error);
@@ -69,23 +98,24 @@ function SummarizeAndExplainTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Summarize & Explain</CardTitle>
+        <CardTitle>Notes Analyzer</CardTitle>
         <CardDescription>
-          Paste any text from your lectures or notes, and MAWA will provide a concise summary and explain the tricky parts.
+          Paste text or upload a file (notes, slides, images). MAWA will provide a concise summary and explain the tricky parts.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid w-full gap-1.5">
-          <Label htmlFor="lecture-content-summarize">Lecture Material</Label>
+          <Label htmlFor="lecture-content-summarize">Paste Text</Label>
           <Textarea
             id="lecture-content-summarize"
             placeholder="Paste your content here..."
             value={lectureContent}
             onChange={(e) => setLectureContent(e.target.value)}
-            rows={8}
+            rows={6}
             disabled={isLoading}
           />
         </div>
+        <FileUploadArea onFileChange={handleFileChange} fileName={fileName} />
         <Button onClick={handleSubmit} disabled={isLoading}>
           {isLoading ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...</>
@@ -154,7 +184,7 @@ function ProblemSolverTab() {
           <Label htmlFor="problem-description">Problem Description</Label>
           <Textarea
             id="problem-description"
-            placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?'"
+            placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?' or upload an image of the problem."
             value={problemDescription}
             onChange={(e) => setProblemDescription(e.target.value)}
             rows={5}
@@ -291,6 +321,7 @@ function FlashcardGeneratorTab() {
   );
 }
 
+
 export default function AssistantPage() {
   return (
     <div className="flex flex-col items-center p-4 w-full">
@@ -300,12 +331,16 @@ export default function AssistantPage() {
           Your personal AI tutor for explanations, problem-solving, and study material creation.
         </p>
       </div>
-      <Tabs defaultValue="summarize" className="w-full max-w-3xl">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="summarize">Summarize & Explain</TabsTrigger>
-          <TabsTrigger value="solve">Solve Problem</TabsTrigger>
-          <TabsTrigger value="flashcards">Generate Flashcards</TabsTrigger>
+      <Tabs defaultValue="chatbot" className="w-full max-w-3xl">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="chatbot"><Bot className="w-4 h-4 mr-2"/>Chatbot</TabsTrigger>
+          <TabsTrigger value="summarize"><FileText className="w-4 h-4 mr-2"/>Analyzer</TabsTrigger>
+          <TabsTrigger value="solve"><Wand2 className="w-4 h-4 mr-2"/>Solver</TabsTrigger>
+          <TabsTrigger value="flashcards"><Sparkles className="w-4 h-4 mr-2"/>Flashcards</TabsTrigger>
         </TabsList>
+        <TabsContent value="chatbot">
+          <MawaChatbot />
+        </TabsContent>
         <TabsContent value="summarize">
           <SummarizeAndExplainTab />
         </TabsContent>

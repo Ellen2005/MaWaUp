@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, ChangeEvent } from 'react';
 import { dynamicQuizGenerate, DynamicQuizGenerateOutput, QuizQuestion } from '@/ai/flows/dynamic-quiz-generate';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -11,13 +11,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, File, BarChart, AlertTriangle } from 'lucide-react';
+import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart, File } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 
 type QuizState = 'config' | 'loading' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
-type QuestionType = 'multiple-choice' | 'short-answer' | 'essay';
-const availableQuestionTypes: QuestionType[] = ['multiple-choice', 'short-answer', 'essay'];
+type QuestionType = 'multiple-choice' | 'short-answer' | 'essay' | 'fill-in-the-blank';
+const availableQuestionTypes: QuestionType[] = ['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank'];
 
 type QuizConfigData = {
   topic: string;
@@ -26,6 +27,7 @@ type QuizConfigData = {
   difficulty: 'easy' | 'medium' | 'hard';
   questionTypes: QuestionType[];
   studyMaterial?: string;
+  quizMode: 'quiz' | 'exam-prep';
   duration?: number;
 };
 
@@ -36,13 +38,14 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
     numberOfQuestions: 5,
     difficulty: 'medium',
     questionTypes: ['multiple-choice'],
+    quizMode: 'quiz',
     duration: 10,
   });
   const [fileName, setFileName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
@@ -77,6 +80,7 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
         difficulty: config.difficulty,
         questionTypes: config.questionTypes,
         studyMaterial: config.studyMaterial,
+        quizMode: config.quizMode,
       });
       if (quiz && quiz.length > 0) {
         onQuizStart(config, quiz);
@@ -106,7 +110,7 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
       <CardHeader className="items-center">
         <BrainCircuit className="h-12 w-12 text-primary" />
         <CardTitle className="text-3xl font-bold mt-4">Dynamic Quiz Engine</CardTitle>
-        <CardDescription>Generate a custom quiz to master any subject.</CardDescription>
+        <CardDescription>Generate a custom quiz or exam prep to master any subject.</CardDescription>
       </CardHeader>
       <CardContent className="grid md:grid-cols-2 gap-6 p-6">
         <div className="space-y-4">
@@ -133,6 +137,15 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
           </div>
         </div>
         <div className="space-y-4">
+          <Label htmlFor="quiz-mode">Mode</Label>
+          <Select value={config.quizMode} onValueChange={(val: 'quiz' | 'exam-prep') => setConfig(p => ({...p, quizMode: val}))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="quiz">Practice Quiz</SelectItem>
+              <SelectItem value="exam-prep">Exam Prep</SelectItem>
+            </SelectContent>
+          </Select>
+
           <Label htmlFor="num-questions">Number of Questions</Label>
           <Select value={String(config.numberOfQuestions)} onValueChange={val => setConfig(p => ({ ...p, numberOfQuestions: Number(val) }))}>
             <SelectTrigger><SelectValue /></SelectTrigger>
@@ -219,6 +232,8 @@ function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOut
         return <Textarea placeholder="Your answer..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} rows={4} />;
       case 'essay':
         return <Textarea placeholder="Your essay..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} rows={10} />;
+      case 'fill-in-the-blank':
+        return <Input placeholder="Fill in the blank..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} />;
       default:
         return null;
     }
@@ -236,7 +251,7 @@ function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOut
             </div>
           )}
         </div>
-        <CardTitle>Question {currentQuestionIndex + 1} of {quiz.length} <span className="text-sm font-medium text-muted-foreground capitalize">({currentQuestion.type.replace('-', ' ')})</span></CardTitle>
+        <CardTitle>Question {currentQuestionIndex + 1} of {quiz.length} <Badge variant="outline" className="align-middle capitalize">{currentQuestion.type.replace('-', ' ')}</Badge></CardTitle>
         <CardDescription className="text-lg pt-2">{currentQuestion.question}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -252,12 +267,16 @@ function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOut
 }
 
 function QuizResults({ quiz, answers, duration, timeTaken, onRestart }: { quiz: DynamicQuizGenerateOutput, answers: AnswerSelection, duration?: number, timeTaken: number, onRestart: () => void }) {
-  const mcqQuestions = quiz.filter(q => q.type === 'multiple-choice');
-  const score = mcqQuestions.reduce((acc, question, index) => {
+  const answerableQuestions = quiz.filter(q => q.type === 'multiple-choice' || q.type === 'fill-in-the-blank' || q.type === 'short-answer');
+  
+  const score = answerableQuestions.reduce((acc, question, index) => {
     const originalIndex = quiz.findIndex(q => q.question === question.question);
-    return question.type === 'multiple-choice' && question.correctAnswer === answers[originalIndex] ? acc + 1 : acc;
+    const userAnswer = answers[originalIndex]?.trim().toLowerCase();
+    const correctAnswer = (question as any).correctAnswer?.trim().toLowerCase();
+    return userAnswer === correctAnswer ? acc + 1 : acc;
   }, 0);
-  const percentage = mcqQuestions.length > 0 ? Math.round((score / mcqQuestions.length) * 100) : 0;
+
+  const percentage = answerableQuestions.length > 0 ? Math.round((score / answerableQuestions.length) * 100) : 0;
   const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 
   return (
@@ -265,11 +284,11 @@ function QuizResults({ quiz, answers, duration, timeTaken, onRestart }: { quiz: 
       <CardHeader className="items-center">
         <CardTitle className="text-3xl">Quiz Complete!</CardTitle>
         <div className="flex flex-wrap justify-center gap-x-8 gap-y-4 mt-4 text-center">
-            {mcqQuestions.length > 0 && (
+            {answerableQuestions.length > 0 && (
                 <div>
-                    <CardDescription>MCQ Score</CardDescription>
+                    <CardDescription>Overall Score</CardDescription>
                     <p className="text-5xl font-bold text-primary">{percentage}%</p>
-                    <p className="text-muted-foreground">({score} out of {mcqQuestions.length} correct)</p>
+                    <p className="text-muted-foreground">({score} out of {answerableQuestions.length} correct)</p>
                 </div>
             )}
             <div>
@@ -284,32 +303,32 @@ function QuizResults({ quiz, answers, duration, timeTaken, onRestart }: { quiz: 
           <h3 className="font-semibold text-xl flex items-center gap-2"><BarChart/> Review Your Answers:</h3>
           {quiz.map((question, index) => {
             const userAnswer = answers[index];
-            const isMcq = question.type === 'multiple-choice';
-            const isCorrect = isMcq && userAnswer === question.correctAnswer;
+            const isScorable = question.type === 'multiple-choice' || question.type === 'fill-in-the-blank' || question.type === 'short-answer';
+            const isCorrect = isScorable && userAnswer?.trim().toLowerCase() === (question as any).correctAnswer?.trim().toLowerCase();
             
             return (
-              <Card key={index} className={isMcq ? (isCorrect ? 'border-green-500' : 'border-red-500') : ''}>
+              <Card key={index} className={isScorable ? (isCorrect ? 'border-green-500' : 'border-red-500') : ''}>
                 <CardHeader>
                   <CardTitle className="text-base flex items-start gap-2">
-                    {isMcq ? (isCorrect ? <CheckCircle className="text-green-500 mt-1" /> : <XCircle className="text-red-500 mt-1" />) : <File className="text-muted-foreground mt-1" />}
+                    {isScorable ? (isCorrect ? <CheckCircle className="text-green-500 mt-1" /> : <XCircle className="text-red-500 mt-1" />) : <FileText className="text-muted-foreground mt-1" />}
                     <span>{index + 1}. {question.question}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm space-y-3 pl-12">
                   <div className="p-3 bg-muted/50 rounded-md">
                     <p className="font-semibold">Your answer:</p>
-                    <p className={`whitespace-pre-wrap ${isMcq && !isCorrect ? 'text-red-600' : ''}`}>{userAnswer || <span className="italic text-muted-foreground">Not answered</span>}</p>
+                    <p className={`whitespace-pre-wrap ${isScorable && !isCorrect ? 'text-red-600' : ''}`}>{userAnswer || <span className="italic text-muted-foreground">Not answered</span>}</p>
                   </div>
-                  {!isMcq && (
-                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-md border-l-4 border-blue-500">
-                          <p className="font-semibold text-blue-800 dark:text-blue-300">Model Answer/Guidance:</p>
-                          <p className="text-muted-foreground">{question.type === 'short-answer' ? question.correctAnswer : question.explanation}</p>
+                  {(isScorable) && (
+                      <div className={`p-3 rounded-md ${isCorrect ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}>
+                          {!isCorrect && <p className="font-semibold">Correct answer: <span className="font-normal text-primary">{(question as any).correctAnswer}</span></p>}
+                          <p className="font-semibold pt-2">Explanation:</p>
+                          <p className="text-muted-foreground">{question.explanation}</p>
                       </div>
                   )}
-                  {isMcq && (
-                      <div className={`p-3 rounded-md ${isCorrect ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}>
-                          {!isCorrect && <p className="font-semibold">Correct answer: <span className="font-normal text-primary">{question.correctAnswer}</span></p>}
-                          <p className="font-semibold pt-2">Explanation:</p>
+                   {question.type === 'essay' && (
+                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-md border-l-4 border-blue-500">
+                          <p className="font-semibold text-blue-800 dark:text-blue-300">Model Answer/Guidance:</p>
                           <p className="text-muted-foreground">{question.explanation}</p>
                       </div>
                   )}

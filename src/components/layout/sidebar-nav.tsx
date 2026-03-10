@@ -19,6 +19,7 @@ import {
   LayoutDashboard,
   Library,
   LogOut,
+  Mail,
   Settings,
   Sparkles,
   UsersRound,
@@ -34,6 +35,7 @@ const navItems = [
   { href: '/study-rooms', label: 'Study Rooms', icon: UsersRound },
   { href: '/library', label: 'Resource Library', icon: Library },
   { href: '/analytics', label: 'Progress Analytics', icon: AreaChart },
+  { href: '/inbox', label: 'Inbox', icon: Mail },
 ];
 
 export function SidebarNav() {

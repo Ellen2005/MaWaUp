@@ -7,3 +7,5 @@ import '@/ai/flows/mawa-assistant-generate-flashcards.ts';
 import '@/ai/flows/mawa-assistant-summarize-explain.ts';
 import '@/ai/flows/ai-knowledge-gap-recommend.ts';
 import '@/ai/flows/dynamic-quiz-generate.ts';
+import '@/ai/flows/mawa-chatbot.ts';
+import '@/ai/flows/mawa-tts.ts';

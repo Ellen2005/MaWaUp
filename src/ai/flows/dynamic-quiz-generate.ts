@@ -5,7 +5,6 @@
  * - dynamicQuizGenerate - A function that generates a quiz based on a topic, study material, and other configurations.
  * - DynamicQuizGenerateInput - The input type for the dynamicQuizGenerate function.
  * - DynamicQuizGenerateOutput - The return type for the dynamicQuizGenerate function.
- * - QuizQuestion - The type for a single quiz question.
  */
 
 import { ai } from '@/ai/genkit';
@@ -33,12 +32,22 @@ const EssayQuestionSchema = z.object({
   explanation: z.string().describe('Guidance on what a good response should include, key points, and concepts to cover.'),
 });
 
+const FillInTheBlankQuestionSchema = z.object({
+  type: z.literal('fill-in-the-blank'),
+  question: z.string().describe("A statement with a missing word or phrase, denoted by '____'."),
+  correctAnswer: z.string().describe('The word or phrase that correctly fills in the blank.'),
+  explanation: z.string().describe('A concise explanation of the concept.'),
+});
+
+
 // Union schema for any question type
 const QuizQuestionSchema = z.union([
   MultipleChoiceQuestionSchema,
   ShortAnswerQuestionSchema,
   EssayQuestionSchema,
+  FillInTheBlankQuestionSchema,
 ]);
+
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
 const DynamicQuizGenerateInputSchema = z
@@ -63,9 +72,10 @@ const DynamicQuizGenerateInputSchema = z
       .default('medium')
       .describe('The difficulty level of the quiz questions.'),
     questionTypes: z
-      .array(z.enum(['multiple-choice', 'short-answer', 'essay']))
+      .array(z.enum(['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank']))
       .min(1)
       .describe('The desired types of questions for the quiz.'),
+     quizMode: z.enum(['quiz', 'exam-prep']).default('quiz').describe('The mode of the quiz, affecting timer and potentially strictness.')
   })
   .superRefine((data, ctx) => {
     if (!data.topic && !data.studyMaterial) {
@@ -78,11 +88,8 @@ const DynamicQuizGenerateInputSchema = z
 
 export type DynamicQuizGenerateInput = z.infer<typeof DynamicQuizGenerateInputSchema>;
 
-const DynamicQuizGenerateOutputSchema = z
-  .array(QuizQuestionSchema)
-  .describe('An array of quiz questions generated.');
+export type DynamicQuizGenerateOutput = z.infer<typeof QuizQuestionSchema>[];
 
-export type DynamicQuizGenerateOutput = z.infer<typeof DynamicQuizGenerateOutputSchema>;
 
 export async function dynamicQuizGenerate(
   input: DynamicQuizGenerateInput
@@ -93,7 +100,7 @@ export async function dynamicQuizGenerate(
 const quizGeneratorPrompt = ai.definePrompt({
   name: 'quizGeneratorPrompt',
   input: { schema: DynamicQuizGenerateInputSchema },
-  output: { schema: DynamicQuizGenerateOutputSchema },
+  output: { schema: z.array(QuizQuestionSchema) },
   prompt: `You are an expert educator and quiz generator. Your task is to create a customized quiz based on the provided specifications.
 
 **Quiz Specifications:**
@@ -101,6 +108,7 @@ const quizGeneratorPrompt = ai.definePrompt({
 - **Number of Questions:** {{numberOfQuestions}}
 - **Difficulty:** {{difficulty}}
 - **Question Types:** {{#each questionTypes}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
+- **Quiz Mode:** {{quizMode}}
 
 {{#if studyMaterial}}
 **Source Material:**
@@ -116,6 +124,7 @@ For each question, adhere to the following structure based on its type:
 - **multiple-choice:** Provide a clear question, exactly 4 distinct options, the correct answer, and a concise explanation.
 - **short-answer:** Provide a question that requires a brief written response, a model correct answer, and an explanation.
 - **essay:** Provide an open-ended prompt and detailed guidance on what a comprehensive answer should include.
+- **fill-in-the-blank:** Provide a sentence with '____' as the placeholder for the blank, the correct answer, and an explanation.
 
 Output the quiz as a JSON array of objects. Ensure the output is valid JSON and strictly follows the provided schema for each question type.`,
 });
@@ -124,7 +133,7 @@ const dynamicQuizGenerateFlow = ai.defineFlow(
   {
     name: 'dynamicQuizGenerateFlow',
     inputSchema: DynamicQuizGenerateInputSchema,
-    outputSchema: DynamicQuizGenerateOutputSchema,
+    outputSchema: z.array(QuizQuestionSchema),
   },
   async (input) => {
     const { output } = await quizGeneratorPrompt(input);
