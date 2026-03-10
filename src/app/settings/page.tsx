@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
-import { Settings, User, Bell, Palette, Upload } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Settings, User, Bell, Palette } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,18 +10,16 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
-
-type Theme = 'light' | 'dark' | 'system';
+import { useTheme } from 'next-themes';
 
 export default function SettingsPage() {
     const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
     const { toast } = useToast();
+    const { theme, setTheme } = useTheme();
     
     const [name, setName] = useState('Student Name');
-    const [theme, setTheme] = useState<Theme>('dark');
     const [notifications, setNotifications] = useState({
         email: true,
-        push: false,
         reminders: true,
     });
 
@@ -58,7 +56,6 @@ export default function SettingsPage() {
                             <AvatarImage src={userAvatar?.imageUrl} data-ai-hint={userAvatar?.imageHint} />
                             <AvatarFallback>SN</AvatarFallback>
                         </Avatar>
-                        <Button variant="outline"><Upload className="mr-2 h-4 w-4"/> Change Avatar</Button>
                     </div>
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -107,14 +104,6 @@ export default function SettingsPage() {
                             <p className="text-sm text-muted-foreground">Receive updates about your account and new features.</p>
                         </div>
                         <Switch id="email-notifications" checked={notifications.email} onCheckedChange={(checked) => handleNotificationChange('email', checked)} />
-                    </div>
-                    <Separator />
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <Label htmlFor="push-notifications">Push Notifications</Label>
-                            <p className="text-sm text-muted-foreground">Get instant alerts on your devices.</p>
-                        </div>
-                        <Switch id="push-notifications" checked={notifications.push} onCheckedChange={(checked) => handleNotificationChange('push', checked)} />
                     </div>
                      <Separator />
                     <div className="flex items-center justify-between">

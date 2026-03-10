@@ -24,9 +24,15 @@ const resourceIcons: { [key: string]: React.ReactNode } = {
     Document: <FileText className="h-5 w-5" />,
 };
 
+type DisplayResource = Omit<Resource, 'file'> & {
+    file?: File;
+    link: string;
+};
+
 export default function LibraryPage() {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<AiResourceFinderSearchOutput | null>(null);
+    const [contributedResources, setContributedResources] = useState<DisplayResource[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isContributeOpen, setIsContributeOpen] = useState(false);
     const { toast } = useToast();
@@ -57,19 +63,30 @@ export default function LibraryPage() {
     };
 
     const handleContribute = (newResource: Resource) => {
-        const resourceToDisplay = {
+        const resourceToDisplay: DisplayResource = {
             ...newResource,
             link: newResource.link || '#', // Ensure link is a string
         };
-        setResults(prev => ({
-            resources: [resourceToDisplay, ...(prev?.resources || [])]
-        }));
+        setContributedResources(prev => [resourceToDisplay, ...prev]);
         setIsContributeOpen(false);
         toast({
             title: 'Contribution added!',
             description: `Thank you for adding "${newResource.title}" to the library.`,
         });
     };
+    
+    const handleDownload = (file: File) => {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
+    const allResources = [...contributedResources, ...(results?.resources || [])];
 
     return (
         <div className="container mx-auto p-4 flex flex-col items-center">
@@ -107,46 +124,49 @@ export default function LibraryPage() {
 
             {isLoading && <Loader2 className="mt-8 h-10 w-10 animate-spin text-primary" />}
 
-            {results && (
+            {allResources.length > 0 && (
                 <div className="w-full max-w-4xl space-y-4">
-                    {results.resources.length > 0 ? (
-                        results.resources.map((resource, index) => (
-                            <Card key={index} className="hover:shadow-md transition-shadow">
-                                <CardHeader>
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <CardTitle className="text-xl">{resource.title}</CardTitle>
-                                            <CardDescription>{resource.subject}</CardDescription>
-                                        </div>
-                                        <div className="flex items-center gap-2 text-muted-foreground">
-                                            {resourceIcons[resource.type] || <FileText className="h-5 w-5" />}
-                                            <span className="text-sm">{resource.type}</span>
-                                        </div>
+                    {allResources.map((resource, index) => (
+                        <Card key={index} className="hover:shadow-md transition-shadow">
+                            <CardHeader>
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <CardTitle className="text-xl">{resource.title}</CardTitle>
+                                        <CardDescription>{resource.subject}</CardDescription>
                                     </div>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-muted-foreground">{resource.description}</p>
-                                </CardContent>
-                                <CardFooter className="flex justify-between">
-                                    <div className="flex gap-2 items-center">
-                                        <Button variant="ghost" size="sm"><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
-                                        <Button variant="ghost" size="sm"><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
-                                        <Button variant="ghost" size="sm"><Share2 className="mr-2 h-4 w-4" /> Share</Button>
+                                    <div className="flex items-center gap-2 text-muted-foreground">
+                                        {resourceIcons[resource.type] || <FileText className="h-5 w-5" />}
+                                        <span className="text-sm">{resource.type}</span>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline">{resource.difficulty}</Badge>
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-muted-foreground">{resource.description}</p>
+                            </CardContent>
+                            <CardFooter className="flex justify-between">
+                                <div className="flex gap-2 items-center">
+                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Liked!'})}><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
+                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Comments coming soon!'})}><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
+                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Shared!'})}><Share2 className="mr-2 h-4 w-4" /> Share</Button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Badge variant="outline">{resource.difficulty}</Badge>
+                                    {resource.type === 'Document' && resource.file ? (
+                                        <Button onClick={() => handleDownload(resource.file!)} variant="link" className="px-0 text-primary font-semibold">Download</Button>
+                                    ) : (
                                         <Button asChild variant="link" className="px-0 text-primary font-semibold">
-                                            <Link href={resource.link}>Go to Resource</Link>
+                                            <Link href={resource.link} target="_blank" rel="noopener noreferrer">Go to Resource</Link>
                                         </Button>
-                                    </div>
-                                </CardFooter>
-                            </Card>
-                        ))
-                    ) : (
-                        <p className="text-center text-muted-foreground mt-8">No resources found for your query.</p>
-                    )}
+                                    )}
+                                </div>
+                            </CardFooter>
+                        </Card>
+                    ))}
                 </div>
             )}
+             {!isLoading && allResources.length === 0 && results && (
+                <p className="text-center text-muted-foreground mt-8">No resources found for your query.</p>
+             )}
         </div>
     );
 }

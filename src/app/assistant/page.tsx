@@ -240,10 +240,11 @@ function SummarizeAndExplainTab() {
 }
 
 function ProblemSolverTab() {
-  const [problemDescription, setProblemDescription] = useState('');
+  const [initialProblem, setInitialProblem] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [currentMessage, setCurrentMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isSolved, setIsSolved] = useState(false);
   const { toast } = useToast();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -257,45 +258,59 @@ function ProblemSolverTab() {
   }, [messages]);
 
   const handleStartSolving = async () => {
-    if (!problemDescription.trim()) {
+    if (!initialProblem.trim()) {
       toast({ variant: 'destructive', title: 'Problem is required', description: 'Please describe the problem.' });
       return;
     }
     setIsLoading(true);
-    setMessages([{ role: 'user', content: `Problem: ${problemDescription}` }]);
+    setIsSolved(false);
+    const firstUserMessage: Message = { role: 'user', content: initialProblem };
+    setMessages([firstUserMessage]);
     try {
-      const output = await mawaAssistantProblemSolve({ problemDescription, history: [] });
+      const output = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history: [] });
       setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
+      if (output.isComplete) {
+        setIsSolved(true);
+      }
     } catch (error) {
       console.error('Error in Problem Solver:', error);
       toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to start solver session.' });
       setMessages([]);
     }
     setIsLoading(false);
-    setProblemDescription('');
+  };
+  
+  const handleRestart = () => {
+    setMessages([]);
+    setInitialProblem('');
+    setIsSolved(false);
+    setCurrentMessage('');
   };
 
   const handleSendReply = async () => {
-    if (!currentMessage.trim()) return;
-    
+    if (!currentMessage.trim() || isLoading) return;
+
     const newMessages: Message[] = [...messages, { role: 'user', content: currentMessage }];
     setMessages(newMessages);
     setCurrentMessage('');
     setIsLoading(true);
-    
-    // Extract history from messages (excluding the initial problem description)
+
     const history = newMessages.slice(1);
-    const initialProblem = messages[0]?.content.replace('Problem: ','') || '';
+    const problemDesc = messages[0]?.content || initialProblem;
 
     try {
-      const output = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history });
+      const output = await mawaAssistantProblemSolve({ problemDescription: problemDesc, history });
       setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
+      if (output.isComplete) {
+        setIsSolved(true);
+        toast({ title: 'Congratulations!', description: 'You solved the problem!' });
+      }
     } catch (error) {
-       console.error('Error replying to solver:', error);
-       toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get next step.' });
+      console.error('Error replying to solver:', error);
+      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get next step.' });
     }
     setIsLoading(false);
-  }
+  };
 
   return (
     <Card>
@@ -313,8 +328,8 @@ function ProblemSolverTab() {
               <Textarea
                 id="problem-description"
                 placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?'"
-                value={problemDescription}
-                onChange={(e) => setProblemDescription(e.target.value)}
+                value={initialProblem}
+                onChange={(e) => setInitialProblem(e.target.value)}
                 rows={4}
                 disabled={isLoading}
               />
@@ -350,14 +365,23 @@ function ProblemSolverTab() {
               </div>
             </ScrollArea>
             <div className="mt-4 flex gap-2">
-              <Input 
-                placeholder="Type your answer here..."
-                value={currentMessage}
-                onChange={(e) => setCurrentMessage(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
-                disabled={isLoading}
-              />
-              <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim()}>Send</Button>
+              {isSolved ? (
+                <>
+                    <Button onClick={() => toast({ title: 'Full working shown here.' })} className="w-full">Show Full Working</Button>
+                    <Button onClick={handleRestart} variant="outline" className="w-full">Solve Next Question</Button>
+                </>
+              ) : (
+                <>
+                  <Input
+                    placeholder="Type your answer here..."
+                    value={currentMessage}
+                    onChange={(e) => setCurrentMessage(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
+                    disabled={isLoading}
+                  />
+                  <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim()}>Send</Button>
+                </>
+              )}
             </div>
           </div>
         )}

@@ -32,6 +32,7 @@ const MawaAssistantProblemSolveOutputSchema = z.object({
     .describe(
       'A step-by-step explanation or solution, guiding the student without directly providing the final answer.'
     ),
+  isComplete: z.boolean().describe('Whether the problem-solving process is complete.')
 });
 export type MawaAssistantProblemSolveOutput = z.infer<
   typeof MawaAssistantProblemSolveOutputSchema
@@ -54,6 +55,7 @@ const mawaAssistantProblemSolvePrompt = ai.definePrompt({
 - When the student responds, evaluate their answer.
 - If the student is correct, acknowledge their correct answer and provide the next step and question.
 - If the student is incorrect, gently correct them. Explain *why* their answer was incorrect and guide them to the right concept before providing the correct step.
+- When the student has reached the final answer, congratulate them and clearly state that the problem is solved by setting 'isComplete' to true.
 - Maintain a friendly, encouraging, and patient tone throughout the interaction.
 
 Initial Problem: {{{problemDescription}}}
@@ -63,7 +65,8 @@ Conversation History:
 **{{role}}**: {{content}}
 {{/each}}
 
-Based on the history, provide the very next step or piece of feedback. Your response should be just the model's next message in the conversation.`,
+Based on the history, provide the very next step or piece of feedback. Your response should be just the model's next message in the conversation.
+If you believe the student has successfully solved the problem, set 'isComplete' to true in your response. Otherwise, set it to false.`,
 });
 
 const mawaAssistantProblemSolveFlow = ai.defineFlow(

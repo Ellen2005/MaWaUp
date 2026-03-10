@@ -9,3 +9,4 @@ import '@/ai/flows/ai-knowledge-gap-recommend.ts';
 import '@/ai/flows/dynamic-quiz-generate.ts';
 import '@/ai/flows/mawa-chatbot.ts';
 import '@/ai/flows/mawa-tts.ts';
+import '@/ai/flows/mawa-assistant-debate.ts';
