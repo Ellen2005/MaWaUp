@@ -1,35 +1,98 @@
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { UsersRound, ScreenShare, MessageSquare, ListTodo } from "lucide-react";
+'use client';
+
+import { useState } from 'react';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { UsersRound, ScreenShare, MessageSquare, ListTodo, PlusCircle, Lock, Globe } from "lucide-react";
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+
+const mockRooms = [
+    { id: 1, name: 'Quantum Mechanics Study Sesh', members: 12, isPublic: true, subject: 'Physics' },
+    { id: 2, name: 'Calculus Cram Crew', members: 8, isPublic: false, subject: 'Mathematics' },
+    { id: 3, name: 'Organic Chemistry Help', members: 21, isPublic: true, subject: 'Chemistry' },
+    { id: 4, name: 'CS Algorithms & Data Structures', members: 5, isPublic: true, subject: 'Computer Science' },
+];
 
 export default function StudyRoomsPage() {
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-10rem)] text-center p-4">
-        <Card className="w-full max-w-lg animate-fade-in-up">
-            <CardHeader>
-                <div className="mx-auto bg-primary/10 p-4 rounded-full w-fit">
-                    <UsersRound className="h-10 w-10 text-primary" />
-                </div>
-                <CardTitle className="text-3xl font-bold mt-4">Collaborative Study Rooms</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground text-lg">The doors are currently closed!</p>
-                <p className="mt-2">This feature is under construction. Get ready for an immersive collaborative experience.</p>
-                <div className="flex justify-center gap-6 text-muted-foreground mt-8">
-                    <div className="flex flex-col items-center gap-2">
-                        <ScreenShare className="h-8 w-8" />
-                        <span>Screen Sharing</span>
+    <div className="container mx-auto p-4">
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create a New Study Room</DialogTitle>
+                    <DialogDescription>Set up a space for you and your peers to collaborate.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="room-name" className="text-right">Room Name</Label>
+                        <Input id="room-name" placeholder="e.g., Final Exam Prep" className="col-span-3" />
                     </div>
-                    <div className="flex flex-col items-center gap-2">
-                        <MessageSquare className="h-8 w-8" />
-                        <span>Live Chat</span>
-                    </div>
-                    <div className="flex flex-col items-center gap-2">
-                        <ListTodo className="h-8 w-8" />
-                        <span>Shared Tasks</span>
+                     <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="room-subject" className="text-right">Subject</Label>
+                        <Input id="room-subject" placeholder="e.g., Biology" className="col-span-3" />
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+                <DialogFooter>
+                    <Button onClick={() => setIsCreateOpen(false)}>Create Room</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <div className="text-center mb-8">
+            <UsersRound className="h-16 w-16 text-primary mx-auto mb-4" />
+            <h1 className="text-4xl font-bold tracking-tight">Collaborative Study Rooms</h1>
+            <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
+              Join or create study rooms to collaborate with peers in real-time.
+            </p>
+        </div>
+
+        <div className="flex justify-center mb-8">
+             <Button onClick={() => setIsCreateOpen(true)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create New Room
+            </Button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {mockRooms.map(room => (
+                <Card key={room.id} className="flex flex-col">
+                    <CardHeader>
+                        <CardTitle className="flex items-start justify-between">
+                            <span>{room.name}</span>
+                            <Badge variant={room.isPublic ? "secondary" : "outline"} className="flex gap-1">
+                                {room.isPublic ? <Globe className="h-3 w-3"/> : <Lock className="h-3 w-3"/>}
+                                {room.isPublic ? "Public" : "Private"}
+                            </Badge>
+                        </CardTitle>
+                        <CardDescription>{room.subject}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-grow">
+                         <div className="flex -space-x-2 overflow-hidden">
+                            {Array.from({ length: Math.min(room.members, 5) }).map((_, i) => (
+                                <Avatar key={i} className="inline-block h-8 w-8 rounded-full ring-2 ring-background">
+                                     <AvatarImage src={`https://picsum.photos/seed/${room.id + i}/40/40`} />
+                                     <AvatarFallback>P</AvatarFallback>
+                                </Avatar>
+                            ))}
+                              {room.members > 5 && <Avatar className="h-8 w-8 border-2 border-dashed flex items-center justify-center bg-muted">
+                                <AvatarFallback className="text-xs">+{room.members - 5}</AvatarFallback>
+                            </Avatar>}
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-2">{room.members} members currently in room</p>
+                    </CardContent>
+                    <CardFooter>
+                        <Button className="w-full">Join Room</Button>
+                    </CardFooter>
+                </Card>
+            ))}
+        </div>
     </div>
   );
 }

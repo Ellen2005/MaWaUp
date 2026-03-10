@@ -1,28 +1,34 @@
 'use client';
 
 import { useState } from 'react';
-import { aiResourceFinderSearch, AiResourceFinderSearchOutput } from '@/ai/flows/ai-resource-finder-search';
+import { aiResourceFinderSearch, AiResourceFinderSearchOutput, AiResourceFinderSearchInput } from '@/ai/flows/ai-resource-finder-search';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, Search, Library, Book, FileText, Video, Puzzle, FlaskConical, ThumbsUp, MessageCircle, Share2, Upload } from 'lucide-react';
+import { Loader2, Search, Library, Book, FileText, Video, Puzzle, FlaskConical, ThumbsUp, MessageCircle, Share2, PlusCircle, Link as LinkIcon, Edit } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { ContributeModal } from './contribute-modal';
+import type { Resource } from './contribute-modal';
 
-const resourceIcons: Record<string, React.ReactNode> = {
+const resourceIcons: { [key: string]: React.ReactNode } = {
     Book: <Book className="h-5 w-5" />,
     Article: <FileText className="h-5 w-5" />,
     'Video Lecture': <Video className="h-5 w-5" />,
     Flashcards: <Puzzle className="h-5 w-5" />,
     Quiz: <Puzzle className="h-5 w-5" />,
     Tool: <FlaskConical className="h-5 w-5" />,
+    Blog: <Edit className="h-5 w-5" />,
+    'Course Link': <LinkIcon className="h-5 w-5" />,
+    Document: <FileText className="h-5 w-5" />,
 };
 
 export default function LibraryPage() {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<AiResourceFinderSearchOutput | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [isContributeOpen, setIsContributeOpen] = useState(false);
     const { toast } = useToast();
 
     const handleSearch = async () => {
@@ -50,8 +56,28 @@ export default function LibraryPage() {
         setIsLoading(false);
     };
 
+    const handleContribute = (newResource: Resource) => {
+        const resourceToDisplay = {
+            ...newResource,
+            link: newResource.link || '#', // Ensure link is a string
+        };
+        setResults(prev => ({
+            resources: [resourceToDisplay, ...(prev?.resources || [])]
+        }));
+        setIsContributeOpen(false);
+        toast({
+            title: 'Contribution added!',
+            description: `Thank you for adding "${newResource.title}" to the library.`,
+        });
+    };
+
     return (
         <div className="container mx-auto p-4 flex flex-col items-center">
+             <ContributeModal 
+                isOpen={isContributeOpen} 
+                onOpenChange={setIsContributeOpen}
+                onContribute={handleContribute}
+            />
             <div className="text-center mb-8">
                 <Library className="h-16 w-16 text-primary mx-auto mb-4" />
                 <h1 className="text-4xl font-bold tracking-tight">Community Resource Library</h1>
@@ -73,9 +99,9 @@ export default function LibraryPage() {
                     {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
                     <span className="sr-only">Search</span>
                 </Button>
-                <Button variant="outline" disabled>
-                    <Upload className="mr-2 h-4 w-4"/>
-                    Upload
+                <Button onClick={() => setIsContributeOpen(true)}>
+                    <PlusCircle className="mr-2 h-4 w-4"/>
+                    Contribute
                 </Button>
             </div>
 
@@ -103,14 +129,16 @@ export default function LibraryPage() {
                                 </CardContent>
                                 <CardFooter className="flex justify-between">
                                     <div className="flex gap-2 items-center">
-                                        <Button variant="ghost" size="sm" disabled><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
-                                        <Button variant="ghost" size="sm" disabled><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
-                                        <Button variant="ghost" size="sm" disabled><Share2 className="mr-2 h-4 w-4" /> Share</Button>
+                                        <Button variant="ghost" size="sm"><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
+                                        <Button variant="ghost" size="sm"><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
+                                        <Button variant="ghost" size="sm"><Share2 className="mr-2 h-4 w-4" /> Share</Button>
                                     </div>
-                                    <Button asChild variant="link" className="px-0 text-primary font-semibold">
-                                        {/* Using a placeholder link since it's hypothetical */}
-                                        <Link href="#">Go to Resource</Link>
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="outline">{resource.difficulty}</Badge>
+                                        <Button asChild variant="link" className="px-0 text-primary font-semibold">
+                                            <Link href={resource.link}>Go to Resource</Link>
+                                        </Button>
+                                    </div>
                                 </CardFooter>
                             </Card>
                         ))

@@ -7,24 +7,25 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Loader2, Mic, MicOff, Send, Sparkles, Volume2, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { mawaTts } from '@/ai/flows/mawa-tts';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 
-type Message = {
+export type Message = {
   role: 'user' | 'model';
   content: string;
 };
 
-export function MawaChatbot() {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: 'model', content: "Hello! I'm MaWaUp Bot. How can I help you with your studies today?" }
-  ]);
+interface MawaChatbotProps {
+    messages: Message[];
+    onSendMessage: (message: string) => Promise<void>;
+    isLoading: boolean;
+}
+
+export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotProps) {
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const { isRecording, transcript, startRecording, stopRecording } = useSpeechToText({
@@ -32,10 +33,7 @@ export function MawaChatbot() {
   });
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
-        // @ts-ignore
-      scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
-    }
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => {
@@ -43,29 +41,9 @@ export function MawaChatbot() {
   }, [transcript]);
 
   const handleSendMessage = async () => {
-    if (!input.trim() && !isLoading) return;
-    
-    const userMessage: Message = { role: 'user', content: input };
-    setMessages(prev => [...prev, userMessage]);
+    if (!input.trim() || isLoading) return;
+    await onSendMessage(input);
     setInput('');
-    setIsLoading(true);
-
-    try {
-      const history = messages.slice(1); // Exclude the initial welcome message
-      const result = await mawaChatbot({ history, message: input });
-      const modelMessage: Message = { role: 'model', content: result.response };
-      setMessages(prev => [...prev, modelMessage]);
-    } catch (error) {
-      console.error('Chatbot error:', error);
-      toast({
-        variant: 'destructive',
-        title: 'An error occurred',
-        description: 'Could not get a response from the chatbot.',
-      });
-      setMessages(prev => [...prev, { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." }]);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const handleTextToSpeech = async (text: string) => {
@@ -106,7 +84,7 @@ export function MawaChatbot() {
         <CardDescription>Your personal AI tutor. Ask me anything about your courses!</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 overflow-hidden">
-        <ScrollArea className="h-full pr-4" ref={scrollAreaRef}>
+        <ScrollArea className="h-full pr-4">
           <div className="space-y-4">
             {messages.map((message, index) => (
               <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
@@ -140,6 +118,7 @@ export function MawaChatbot() {
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
       </CardContent>

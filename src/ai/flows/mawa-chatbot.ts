@@ -34,16 +34,16 @@ const chatbotPrompt = ai.definePrompt({
     name: 'mawaChatbotPrompt',
     input: { schema: MawaChatbotInputSchema },
     output: { schema: MawaChatbotOutputSchema },
-    prompt: `You are MaWaUp Bot, a friendly and helpful AI academic assistant. Your goal is to assist students with their studies. Keep your responses concise and helpful.
+    prompt: `You are MaWaUp Bot, a friendly and helpful AI academic assistant. Your goal is to assist students with their studies by acting as a Socratic tutor. Instead of just giving answers, guide the user to the solution by asking leading questions. Be interactive, ask clarifying questions, and encourage them to think critically. Keep your responses concise and helpful.
 
-    Here is the conversation history:
-    {{#each history}}
-    **{{role}}**: {{content}}
-    {{/each}}
-    
-    **user**: {{message}}
-    
-    **model**:`,
+Here is the conversation history:
+{{#each history}}
+**{{role}}**: {{content}}
+{{/each}}
+
+**user**: {{message}}
+
+**model**:`,
 });
 
 const mawaChatbotFlow = ai.defineFlow(
