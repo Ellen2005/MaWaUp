@@ -15,13 +15,13 @@ const ChatMessageSchema = z.object({
   content: z.string(),
 });
 
-export const MawaChatbotInputSchema = z.object({
+const MawaChatbotInputSchema = z.object({
   history: z.array(ChatMessageSchema).describe("The conversation history."),
   message: z.string().describe("The user's latest message."),
 });
 export type MawaChatbotInput = z.infer<typeof MawaChatbotInputSchema>;
 
-export const MawaChatbotOutputSchema = z.object({
+const MawaChatbotOutputSchema = z.object({
   response: z.string().describe("The chatbot's response."),
 });
 export type MawaChatbotOutput = z.infer<typeof MawaChatbotOutputSchema>;
