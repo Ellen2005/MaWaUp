@@ -25,7 +25,7 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
   const [input, setInput] = useState('');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const { isRecording, transcript, startRecording, stopRecording } = useSpeechToText({
@@ -33,7 +33,12 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
   });
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTo({
+        top: scrollAreaRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
   }, [messages]);
 
   useEffect(() => {
@@ -44,6 +49,7 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
     if (!input.trim() || isLoading) return;
     await onSendMessage(input);
     setInput('');
+    stopRecording();
   };
 
   const handleTextToSpeech = async (text: string) => {
@@ -75,7 +81,7 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
   };
   
   return (
-    <Card className="w-full h-[70vh] flex flex-col">
+    <Card className="w-full h-full flex flex-col">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="text-primary" />
@@ -84,7 +90,7 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
         <CardDescription>Your personal AI tutor. Ask me anything about your courses!</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 overflow-hidden">
-        <ScrollArea className="h-full pr-4">
+        <ScrollArea className="h-full pr-4" ref={scrollAreaRef}>
           <div className="space-y-4">
             {messages.map((message, index) => (
               <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
@@ -118,7 +124,6 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
                 </div>
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
       </CardContent>
@@ -138,7 +143,7 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
             {isRecording ? <MicOff /> : <Mic />}
             <span className="sr-only">{isRecording ? "Stop recording" : "Start recording"}</span>
           </Button>
-          <Button type="submit" size="icon" className="absolute right-1" onClick={handleSendMessage} disabled={isLoading}>
+          <Button type="submit" size="icon" className="absolute right-1" onClick={handleSendMessage} disabled={isLoading || !input.trim()}>
             <Send className="h-4 w-4" />
             <span className="sr-only">Send</span>
           </Button>

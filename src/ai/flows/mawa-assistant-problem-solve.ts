@@ -14,7 +14,15 @@ const MawaAssistantProblemSolveInputSchema = z.object({
   problemDescription: z
     .string()
     .describe('The problem or question the student needs help with.'),
+  userAttempt: z.string().optional().describe("The student's attempted solution."),
+  mediaContent: z
+    .string()
+    .optional()
+    .describe(
+      "Optional: An image or document of the problem as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+    ),
 });
+
 export type MawaAssistantProblemSolveInput = z.infer<
   typeof MawaAssistantProblemSolveInputSchema
 >;
@@ -40,9 +48,22 @@ const mawaAssistantProblemSolvePrompt = ai.definePrompt({
   name: 'mawaAssistantProblemSolvePrompt',
   input: { schema: MawaAssistantProblemSolveInputSchema },
   output: { schema: MawaAssistantProblemSolveOutputSchema },
-  prompt: `You are MAWA Assistant, an AI tutor designed to help students understand problems step-by-step. When a student provides a problem or question, your role is to explain the underlying concepts, show a clear step-by-step solution process, and potentially suggest related exercises. Do NOT just give the final answer. Focus on guiding the student through the learning process. Your explanation should be clear, concise, and structured in a way that promotes understanding and learning.
+  prompt: `You are MAWA Assistant, an AI tutor designed to help students understand problems step-by-step. Your role is to explain the underlying concepts and guide the student to the solution. Do NOT just give the final answer.
 
-Problem: {{{problemDescription}}}`,
+Problem: {{{problemDescription}}}
+
+{{#if mediaContent}}
+Problem Media: {{media url=mediaContent}}
+{{/if}}
+
+{{#if userAttempt}}
+Here is the student's attempt:
+{{{userAttempt}}}
+
+Please analyze their attempt. First, provide feedback on their work. Point out any correct steps and identify where they went wrong. Then, provide a clear, step-by-step solution process to guide them correctly.
+{{else}}
+Please provide a clear, step-by-step solution process, guiding the student through the learning process. Encourage them to try solving it themselves first.
+{{/if}}`,
 });
 
 const mawaAssistantProblemSolveFlow = ai.defineFlow(

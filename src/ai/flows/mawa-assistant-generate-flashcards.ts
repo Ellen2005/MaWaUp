@@ -10,13 +10,30 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const MawaAssistantGenerateFlashcardsInputSchema = z.object({
-  lectureMaterialText: z
-    .string()
-    .describe(
-      'The text content of lecture materials (notes, slides) from which to generate flashcards.'
-    ),
-});
+const MawaAssistantGenerateFlashcardsInputSchema = z
+  .object({
+    lectureMaterialText: z
+      .string()
+      .optional()
+      .describe(
+        'The text content of lecture materials (notes, slides) from which to generate flashcards.'
+      ),
+    mediaContent: z
+      .string()
+      .optional()
+      .describe(
+        "A file (image, pdf) of the lecture material as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      ),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.lectureMaterialText && !data.mediaContent) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Either lectureMaterialText or mediaContent must be provided.',
+      });
+    }
+  });
+
 export type MawaAssistantGenerateFlashcardsInput = z.infer<
   typeof MawaAssistantGenerateFlashcardsInputSchema
 >;
@@ -50,8 +67,16 @@ Your task is to analyze the provided lecture material and generate a list of fla
 Each flashcard should contain a key term or concept on the 'front' and its concise definition or explanation on the 'back'.
 Focus on extracting the most important information that a student would need to memorize for understanding the subject.
 
-Lecture Material:
-{{{lectureMaterialText}}}`,
+{{#if lectureMaterialText}}
+Lecture Material Text:
+{{{lectureMaterialText}}}
+{{/if}}
+
+{{#if mediaContent}}
+Lecture Material File:
+{{media url=mediaContent}}
+{{/if}}
+`,
 });
 
 const mawaAssistantGenerateFlashcardsFlow = ai.defineFlow(

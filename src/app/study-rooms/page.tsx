@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { UsersRound, ScreenShare, MessageSquare, ListTodo, PlusCircle, Lock, Globe } from "lucide-react";
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { UsersRound, PlusCircle, Lock, Globe } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 
-const mockRooms = [
+const initialRooms = [
     { id: 1, name: 'Quantum Mechanics Study Sesh', members: 12, isPublic: true, subject: 'Physics' },
     { id: 2, name: 'Calculus Cram Crew', members: 8, isPublic: false, subject: 'Mathematics' },
     { id: 3, name: 'Organic Chemistry Help', members: 21, isPublic: true, subject: 'Chemistry' },
@@ -19,8 +20,37 @@ const mockRooms = [
 ];
 
 export default function StudyRoomsPage() {
+    const [rooms, setRooms] = useState(initialRooms);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
+    const [newRoomName, setNewRoomName] = useState('');
+    const [newRoomSubject, setNewRoomSubject] = useState('');
+    const { toast } = useToast();
+
+    const handleCreateRoom = () => {
+        if (!newRoomName.trim() || !newRoomSubject.trim()) {
+            toast({
+                variant: 'destructive',
+                title: 'Missing Information',
+                description: 'Please provide a name and subject for the room.'
+            });
+            return;
+        }
+        const newRoom = {
+            id: rooms.length + 1,
+            name: newRoomName,
+            subject: newRoomSubject,
+            members: 1,
+            isPublic: true,
+        };
+        setRooms(prev => [newRoom, ...prev]);
+        setNewRoomName('');
+        setNewRoomSubject('');
+        setIsCreateOpen(false);
+        toast({
+            title: 'Room Created!',
+            description: `"${newRoomName}" is now open.`
+        });
+    };
 
   return (
     <div className="container mx-auto p-4">
@@ -31,17 +61,18 @@ export default function StudyRoomsPage() {
                     <DialogDescription>Set up a space for you and your peers to collaborate.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="room-name" className="text-right">Room Name</Label>
-                        <Input id="room-name" placeholder="e.g., Final Exam Prep" className="col-span-3" />
+                    <div className="space-y-2">
+                        <Label htmlFor="room-name">Room Name</Label>
+                        <Input id="room-name" placeholder="e.g., Final Exam Prep" value={newRoomName} onChange={e => setNewRoomName(e.target.value)} />
                     </div>
-                     <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="room-subject" className="text-right">Subject</Label>
-                        <Input id="room-subject" placeholder="e.g., Biology" className="col-span-3" />
+                     <div className="space-y-2">
+                        <Label htmlFor="room-subject">Subject</Label>
+                        <Input id="room-subject" placeholder="e.g., Biology" value={newRoomSubject} onChange={e => setNewRoomSubject(e.target.value)} />
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button onClick={() => setIsCreateOpen(false)}>Create Room</Button>
+                    <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCreateRoom}>Create Room</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -62,12 +93,12 @@ export default function StudyRoomsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {mockRooms.map(room => (
-                <Card key={room.id} className="flex flex-col">
+            {rooms.map(room => (
+                <Card key={room.id} className="flex flex-col hover:shadow-lg transition-shadow">
                     <CardHeader>
                         <CardTitle className="flex items-start justify-between">
                             <span>{room.name}</span>
-                            <Badge variant={room.isPublic ? "secondary" : "outline"} className="flex gap-1">
+                            <Badge variant={room.isPublic ? "secondary" : "outline"} className="flex items-center gap-1.5">
                                 {room.isPublic ? <Globe className="h-3 w-3"/> : <Lock className="h-3 w-3"/>}
                                 {room.isPublic ? "Public" : "Private"}
                             </Badge>
@@ -89,7 +120,9 @@ export default function StudyRoomsPage() {
                         <p className="text-sm text-muted-foreground mt-2">{room.members} members currently in room</p>
                     </CardContent>
                     <CardFooter>
-                        <Button className="w-full">Join Room</Button>
+                        <Button asChild className="w-full">
+                            <Link href={`/study-rooms/${room.id}`}>Join Room</Link>
+                        </Button>
                     </CardFooter>
                 </Card>
             ))}

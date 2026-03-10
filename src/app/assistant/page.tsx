@@ -23,7 +23,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
-import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera, Video } from 'lucide-react';
+import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera } from 'lucide-react';
 import {
   mawaAssistantSummarizeExplain,
   MawaAssistantSummarizeExplainOutput,
@@ -39,7 +39,7 @@ import {
 import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { useToast } from '@/hooks/use-toast';
 import { MawaChatbot, Message } from './mawa-chatbot';
-import { ChatHistorySidebar, Chat, ChatManager } from './chat-history-sidebar';
+import { ChatHistorySidebar, ChatManager } from './chat-history-sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
 const initialChats: ChatManager = {
@@ -69,7 +69,7 @@ function FileUploadArea({ onFileChange, onCameraClick, fileName }: { onFileChang
                     <Camera className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">You can also upload from your Knowledge Vault (coming soon).</p>
+            <p className="text-xs text-muted-foreground mt-1">You can also upload from your Knowledge Vault.</p>
         </div>
     )
 }
@@ -90,7 +90,6 @@ function SummarizeAndExplainTab() {
 
   useEffect(() => {
     if (!isCameraOpen) {
-      // Stop video stream when dialog is closed
       if (videoRef.current?.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach(track => track.stop());
@@ -242,52 +241,107 @@ function SummarizeAndExplainTab() {
 
 function ProblemSolverTab() {
   const [problemDescription, setProblemDescription] = useState('');
+  const [userAttempt, setUserAttempt] = useState('');
+  const [mediaContent, setMediaContent] = useState<string | undefined>();
+  const [fileName, setFileName] = useState('');
   const [result, setResult] = useState<MawaAssistantProblemSolveOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (!isCameraOpen) {
+      if (videoRef.current?.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+      return;
+    }
+    const getCameraPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video: true});
+        setHasCameraPermission(true);
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      } catch (error) {
+        setHasCameraPermission(false);
+        toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions.' });
+      }
+    };
+    getCameraPermission();
+  }, [isCameraOpen, toast]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => setMediaContent(loadEvent.target?.result as string);
+      reader.readAsDataURL(file);
+      setFileName(file.name);
+    }
+  };
+
+  const handleCaptureImage = () => {
+    if (videoRef.current && canvasRef.current) {
+        const context = canvasRef.current.getContext('2d');
+        canvasRef.current.width = videoRef.current.videoWidth;
+        canvasRef.current.height = videoRef.current.videoHeight;
+        context?.drawImage(videoRef.current, 0, 0);
+        setMediaContent(canvasRef.current.toDataURL('image/png'));
+        setFileName('capture.png');
+        setIsCameraOpen(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!problemDescription.trim()) {
-      toast({
-        variant: 'destructive',
-        title: 'Problem is required',
-        description: 'Please describe the problem you need help with.',
-      });
+      toast({ variant: 'destructive', title: 'Problem is required', description: 'Please describe the problem.' });
       return;
     }
     setIsLoading(true);
     setResult(null);
     try {
-      const output = await mawaAssistantProblemSolve({ problemDescription });
+      const output = await mawaAssistantProblemSolve({ problemDescription, userAttempt, mediaContent });
       setResult(output);
     } catch (error) {
       console.error('Error in Problem Solver:', error);
-      toast({
-        variant: 'destructive',
-        title: 'An error occurred',
-        description: 'Failed to get a solution from AI.',
-      });
+      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get a solution from AI.' });
     }
     setIsLoading(false);
   };
   
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Step-by-Step Problem Solver</CardTitle>
         <CardDescription>
-          Stuck on a problem? Describe it below and get a guided, step-by-step explanation to help you understand the solution.
+          Stuck on a problem? Describe it, provide your attempt, and get guided feedback.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <FileUploadArea onFileChange={handleFileChange} fileName={fileName} onCameraClick={() => setIsCameraOpen(true)} />
         <div className="grid w-full gap-1.5">
           <Label htmlFor="problem-description">Problem Description</Label>
           <Textarea
             id="problem-description"
-            placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?' or upload an image of the problem."
+            placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?'"
             value={problemDescription}
             onChange={(e) => setProblemDescription(e.target.value)}
-            rows={5}
+            rows={3}
+            disabled={isLoading}
+          />
+        </div>
+        <div className="grid w-full gap-1.5">
+          <Label htmlFor="user-attempt">Your Attempt (Optional)</Label>
+          <Textarea
+            id="user-attempt"
+            placeholder="Show me your work so I can give you feedback!"
+            value={userAttempt}
+            onChange={(e) => setUserAttempt(e.target.value)}
+            rows={3}
             disabled={isLoading}
           />
         </div>
@@ -308,6 +362,29 @@ function ProblemSolverTab() {
         </CardFooter>
       )}
     </Card>
+     <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+        <DialogContent className="sm:max-w-[625px]">
+            <DialogHeader>
+                <DialogTitle>Take a Picture of the Problem</DialogTitle>
+                <DialogDescription>Position the problem in the frame and capture.</DialogDescription>
+            </DialogHeader>
+            <div className="my-4">
+                <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                <canvas ref={canvasRef} className="hidden" />
+                {hasCameraPermission === false && (
+                    <Alert variant="destructive" className="mt-4">
+                        <AlertTitle>Camera Access Denied</AlertTitle>
+                        <AlertDescription>Please enable camera permissions to use this feature.</AlertDescription>
+                    </Alert>
+                )}
+            </div>
+            <DialogFooter>
+                <Button variant="secondary" onClick={() => setIsCameraOpen(false)}>Cancel</Button>
+                <Button onClick={handleCaptureImage} disabled={!hasCameraPermission}><Camera className="mr-2 h-4 w-4" /> Capture</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
 
@@ -342,36 +419,78 @@ function Flashcard({ front, back }: { front: string; back: string }) {
 
 function FlashcardGeneratorTab() {
   const [lectureMaterialText, setLectureMaterialText] = useState('');
+  const [mediaContent, setMediaContent] = useState<string | undefined>();
+  const [fileName, setFileName] = useState('');
   const [result, setResult] = useState<MawaAssistantGenerateFlashcardsOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
+  
+  useEffect(() => {
+    if (!isCameraOpen) {
+      if (videoRef.current?.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+      return;
+    }
+    const getCameraPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video: true});
+        setHasCameraPermission(true);
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      } catch (error) {
+        setHasCameraPermission(false);
+        toast({ variant: 'destructive', title: 'Camera Access Denied' });
+      }
+    };
+    getCameraPermission();
+  }, [isCameraOpen, toast]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => setMediaContent(loadEvent.target?.result as string);
+      reader.readAsDataURL(file);
+      setFileName(file.name);
+    }
+  };
+
+  const handleCaptureImage = () => {
+    if (videoRef.current && canvasRef.current) {
+        const context = canvasRef.current.getContext('2d');
+        canvasRef.current.width = videoRef.current.videoWidth;
+        canvasRef.current.height = videoRef.current.videoHeight;
+        context?.drawImage(videoRef.current, 0, 0);
+        setMediaContent(canvasRef.current.toDataURL('image/png'));
+        setFileName('capture.png');
+        setIsCameraOpen(false);
+    }
+  };
 
   const handleSubmit = async () => {
-    if (!lectureMaterialText.trim()) {
-      toast({
-        variant: 'destructive',
-        title: 'Material is required',
-        description: 'Please paste some material to generate flashcards from.',
-      });
+    if (!lectureMaterialText.trim() && !mediaContent) {
+      toast({ variant: 'destructive', title: 'Material is required', description: 'Please paste text or upload a file.' });
       return;
     }
     setIsLoading(true);
     setResult(null);
     try {
-      const output = await mawaAssistantGenerateFlashcards({ lectureMaterialText });
+      const output = await mawaAssistantGenerateFlashcards({ lectureMaterialText, mediaContent });
       setResult(output);
     } catch (error) {
       console.error('Error generating flashcards:', error);
-      toast({
-        variant: 'destructive',
-        title: 'An error occurred',
-        description: 'Failed to generate flashcards.',
-      });
+      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to generate flashcards.' });
     }
     setIsLoading(false);
   };
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Flashcard Generator</CardTitle>
@@ -391,6 +510,7 @@ function FlashcardGeneratorTab() {
             disabled={isLoading}
           />
         </div>
+        <FileUploadArea onFileChange={handleFileChange} fileName={fileName} onCameraClick={() => setIsCameraOpen(true)} />
         <Button onClick={handleSubmit} disabled={isLoading}>
           {isLoading ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
@@ -418,6 +538,29 @@ function FlashcardGeneratorTab() {
         </CardFooter>
       )}
     </Card>
+    <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+        <DialogContent className="sm:max-w-[625px]">
+            <DialogHeader>
+                <DialogTitle>Take a Picture</DialogTitle>
+                <DialogDescription>Position the document or whiteboard in the frame and capture.</DialogDescription>
+            </DialogHeader>
+            <div className="my-4">
+                <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                <canvas ref={canvasRef} className="hidden" />
+                {hasCameraPermission === false && (
+                    <Alert variant="destructive" className="mt-4">
+                        <AlertTitle>Camera Access Denied</AlertTitle>
+                        <AlertDescription>Please enable camera permissions to use this feature.</AlertDescription>
+                    </Alert>
+                )}
+            </div>
+            <DialogFooter>
+                <Button variant="secondary" onClick={() => setIsCameraOpen(false)}>Cancel</Button>
+                <Button onClick={handleCaptureImage} disabled={!hasCameraPermission}><Camera className="mr-2 h-4 w-4" /> Capture</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
 
@@ -427,7 +570,7 @@ function ChatbotTab() {
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
 
-    const activeChat = chatState.chats[chatState.activeChatId];
+    const activeChat = chatState.activeChatId ? chatState.chats[chatState.activeChatId] : null;
 
     const handleSendMessage = async (input: string) => {
         if (!input.trim() || !activeChat) return;
@@ -436,7 +579,7 @@ function ChatbotTab() {
         
         const updatedMessages = [...activeChat.messages, userMessage];
         const updatedChat = { ...activeChat, messages: updatedMessages };
-        const updatedChats = { ...chatState.chats, [chatState.activeChatId]: updatedChat };
+        const updatedChats = { ...chatState.chats, [chatState.activeChatId!]: updatedChat };
         
         setChatState({ ...chatState, chats: updatedChats });
         setIsLoading(true);
@@ -447,10 +590,10 @@ function ChatbotTab() {
           const modelMessage: Message = { role: 'model', content: result.response };
           
           setChatState(prevState => {
-              const currentChat = prevState.chats[prevState.activeChatId];
+              const currentChat = prevState.chats[prevState.activeChatId!];
               const finalMessages = [...currentChat.messages, modelMessage];
               const finalChat = { ...currentChat, messages: finalMessages };
-              const finalChats = { ...prevState.chats, [prevState.activeChatId]: finalChat };
+              const finalChats = { ...prevState.chats, [prevState.activeChatId!]: finalChat };
               return { ...prevState, chats: finalChats };
           });
 
@@ -463,10 +606,10 @@ function ChatbotTab() {
           });
           const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
           setChatState(prevState => {
-              const currentChat = prevState.chats[prevState.activeChatId];
+              const currentChat = prevState.chats[prevState.activeChatId!];
               const finalMessages = [...currentChat.messages, errorMessage];
               const finalChat = { ...currentChat, messages: finalMessages };
-              const finalChats = { ...prevState.chats, [prevState.activeChatId]: finalChat };
+              const finalChats = { ...prevState.chats, [prevState.activeChatId!]: finalChat };
               return { ...prevState, chats: finalChats };
           });
         } finally {
@@ -475,7 +618,7 @@ function ChatbotTab() {
     };
 
     return (
-        <div className="flex gap-4 h-[70vh]">
+        <div className="flex gap-4 h-[calc(100vh-22rem)]">
             <ChatHistorySidebar chatManager={chatState} setChatManager={setChatState} />
             <div className="flex-1">
                 {activeChat ? (
