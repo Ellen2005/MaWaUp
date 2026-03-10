@@ -13,7 +13,7 @@ import { mawaAssistantDebate } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
   ScreenShare, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Map, Brain, Loader2, Zap
+  MessageCircle, Star, Map, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Minimize2
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,7 @@ const mockParticipants = [
     { name: 'You', avatar: 'https://picsum.photos/seed/13/40/40', isMicOn: true, isAdmin: false, isSpeaking: false },
 ];
 
-const mockChat = [
+const mockChatData = [
     { sender: 'Alice', message: 'Hey everyone! Ready to start?' },
     { sender: 'You', message: 'Yep, ready when you are.' },
     { sender: 'Bob', message: 'Let\'s do it. I\'m a bit stuck on chapter 3.' },
@@ -159,6 +159,7 @@ export default function StudyRoomPage() {
     const [isMicOn, setIsMicOn] = useState(true);
     const [isVideoOn, setIsVideoOn] = useState(false);
     const [chatMessage, setChatMessage] = useState('');
+    const [mockChat, setMockChat] = useState(mockChatData);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const { toast } = useToast();
@@ -198,6 +199,12 @@ export default function StudyRoomPage() {
                 });
             }
         }
+    };
+    
+    const handleSendChatMessage = () => {
+        if (!chatMessage.trim()) return;
+        setMockChat([...mockChat, { sender: 'You', message: chatMessage }]);
+        setChatMessage('');
     };
 
 
@@ -260,10 +267,51 @@ export default function StudyRoomPage() {
                                 </CardContent>
                              </Card>
                         </TabsContent>
-                        <TabsContent value="whiteboard" className="flex-1 mt-2"><FeaturePlaceholder title="Collaborative Whiteboard" description="Draw, write, and explain concepts visually with your group in real-time." icon={FilePenLine}/></TabsContent>
-                        <TabsContent value="notes" className="flex-1 mt-2"><FeaturePlaceholder title="Shared Notes Editor" description="Take notes together in a real-time document editor." icon={NotebookText} /></TabsContent>
+                        <TabsContent value="whiteboard" className="flex-1 mt-2">
+                             <Card className="h-full border-dashed flex flex-col">
+                                <CardHeader className="flex-row items-center justify-between border-b p-3">
+                                    <CardTitle className="text-lg">Collaborative Whiteboard</CardTitle>
+                                    <div className="flex items-center gap-1 rounded-md border p-1">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Hand className="h-4 w-4"/></Button>
+                                        <Button variant="secondary" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Type className="h-4 w-4"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Square className="h-4 w-4"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Palette className="h-4 w-4"/></Button>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-900/40">
+                                    <p className="text-muted-foreground">Whiteboard is in view-only mode.</p>
+                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                        <TabsContent value="notes" className="flex-1 mt-2">
+                             <Card className="h-full border-dashed flex flex-col">
+                                <CardHeader className="border-b p-3">
+                                     <CardTitle className="text-lg">Shared Notes Editor</CardTitle>
+                                </CardHeader>
+                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
+                                     <NotebookText className="h-12 w-12 text-muted-foreground mb-4" />
+                                    <h3 className="text-xl font-semibold">Real-time Note Taking</h3>
+                                    <p className="text-muted-foreground mt-2 max-w-sm">Collaborate on notes with your group. Changes will appear in real-time for everyone.</p>
+                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
                         <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab /></TabsContent>
-                        <TabsContent value="focus" className="flex-1 mt-2"><FeaturePlaceholder title="Group Focus Mode" description="A shared Pomodoro timer to keep everyone in sync and on task." icon={Zap} /></TabsContent>
+                        <TabsContent value="focus" className="flex-1 mt-2">
+                             <Card className="h-full border-dashed">
+                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
+                                    <Zap className="h-12 w-12 text-muted-foreground mb-4" />
+                                    <h3 className="text-xl font-semibold">Group Focus Mode</h3>
+                                    <p className="text-muted-foreground mt-2 max-w-sm">A shared Pomodoro timer to keep everyone in sync and on task. Only the admin can start/stop the timer.</p>
+                                    <div className="font-mono text-6xl font-bold my-4 p-6 bg-muted rounded-lg">
+                                        25:00
+                                    </div>
+                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
                     </Tabs>
                 </div>
 
@@ -309,10 +357,10 @@ export default function StudyRoomPage() {
                             </ScrollArea>
                         </CardContent>
                         <div className="p-4 border-t">
-                            <div className="relative">
+                            <form onSubmit={(e) => { e.preventDefault(); handleSendChatMessage(); }} className="relative">
                                 <Input placeholder="Type a message..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10"/>
-                                <Button size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Send className="h-4 w-4" /></Button>
-                            </div>
+                                <Button type="submit" size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Send className="h-4 w-4" /></Button>
+                            </form>
                         </div>
                     </Card>
                 </div>
