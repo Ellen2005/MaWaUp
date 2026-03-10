@@ -23,6 +23,7 @@ import {
   Settings,
   Sparkles,
   UsersRound,
+  Zap,
 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 
@@ -36,6 +37,7 @@ const navItems = [
   { href: '/library', label: 'Resource Library', icon: Library },
   { href: '/analytics', label: 'Progress Analytics', icon: AreaChart },
   { href: '/inbox', label: 'Inbox', icon: Mail },
+  { href: '/focus', label: 'Focus Zone', icon: Zap },
 ];
 
 export function SidebarNav() {

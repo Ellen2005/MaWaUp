@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { aiResourceFinderSearch, AiResourceFinderSearchOutput } from '@/ai/flows/ai-resource-finder-search';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -9,8 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Loader2, Search, Library, Book, FileText, Video, Puzzle, FlaskConical, ThumbsUp, MessageCircle, Share2, PlusCircle, Link as LinkIcon, Edit } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { ContributeModal } from './contribute-modal';
-import type { Resource } from './contribute-modal';
+import { ContributeModal, Resource } from './contribute-modal';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Textarea } from '@/components/ui/textarea';
 
 const resourceIcons: { [key: string]: React.ReactNode } = {
     Book: <Book className="h-5 w-5" />,
@@ -24,10 +27,63 @@ const resourceIcons: { [key: string]: React.ReactNode } = {
     Document: <FileText className="h-5 w-5" />,
 };
 
-type DisplayResource = Omit<Resource, 'file'> & {
+type DisplayResource = Omit<Resource, 'file' | 'content'> & {
+    id: string;
     file?: File;
     link: string;
+    content?: string;
 };
+
+type Comment = {
+    id: number;
+    user: string;
+    text: string;
+    avatar: string;
+};
+
+function CommentDialog({ isOpen, onOpenChange, resource, comments, onAddComment }: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void; resource: DisplayResource | null; comments: Comment[]; onAddComment: (comment: string) => void; }) {
+    const [newComment, setNewComment] = useState('');
+
+    if (!resource) return null;
+
+    const handleCommentSubmit = () => {
+        if (newComment.trim()) {
+            onAddComment(newComment);
+            setNewComment('');
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Comments on "{resource.title}"</DialogTitle>
+                    <DialogDescription>Read what the community is saying and share your thoughts.</DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-72 my-4 pr-6">
+                    <div className="space-y-4">
+                        {comments.map(comment => (
+                            <div key={comment.id} className="flex items-start gap-3">
+                                <Avatar>
+                                    <AvatarFallback>{comment.user.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <p className="font-semibold">{comment.user}</p>
+                                    <p className="text-sm text-muted-foreground">{comment.text}</p>
+                                </div>
+                            </div>
+                        ))}
+                        {comments.length === 0 && <p className="text-muted-foreground text-center py-8">No comments yet. Be the first to share your thoughts!</p>}
+                    </div>
+                </ScrollArea>
+                <div className="flex items-start space-x-4">
+                    <Textarea placeholder="Write a comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
+                    <Button onClick={handleCommentSubmit} disabled={!newComment.trim()}>Post</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 export default function LibraryPage() {
     const [query, setQuery] = useState('');
@@ -35,47 +91,48 @@ export default function LibraryPage() {
     const [contributedResources, setContributedResources] = useState<DisplayResource[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isContributeOpen, setIsContributeOpen] = useState(false);
+    
+    const [interactions, setInteractions] = useState<{[key: string]: { likes: number; comments: Comment[] }}>({});
+    const [commentingResource, setCommentingResource] = useState<DisplayResource | null>(null);
+    
     const { toast } = useToast();
 
-    const handleSearch = async () => {
-        if (!query.trim()) {
-            toast({
-                variant: 'destructive',
-                title: 'Search query is required',
-                description: 'Please enter what you want to learn about.',
-            });
-            return;
-        }
-        setIsLoading(true);
-        setResults(null);
-        
-        const result = await aiResourceFinderSearch({ query });
+    const allResources = useMemo(() => {
+        const aiResources = (results?.resources || []).map((res, index) => ({
+            ...res,
+            id: `ai-${index}`,
+        }));
+        return [...contributedResources, ...aiResources];
+    }, [contributedResources, results]);
 
-        if (result.success) {
-            setResults(result.data);
+    const filteredResources = useMemo(() => {
+        if (!query.trim()) return allResources;
+        return allResources.filter(r => 
+            r.title.toLowerCase().includes(query.toLowerCase()) ||
+            r.subject.toLowerCase().includes(query.toLowerCase()) ||
+            r.description.toLowerCase().includes(query.toLowerCase())
+        );
+    }, [allResources, query]);
+
+    const handleSearch = async () => {
+        setIsLoading(true);
+        if (query.trim()) {
+            const result = await aiResourceFinderSearch({ query });
+            if (result.success) setResults(result.data);
+            else toast({ variant: 'destructive', title: 'Search failed', description: result.error });
         } else {
-            console.error('Error searching resources:', result.error);
-            toast({
-                variant: 'destructive',
-                title: 'An error occurred',
-                description: result.error,
-            });
+            setResults(null);
         }
-        
         setIsLoading(false);
     };
 
     const handleContribute = (newResource: Resource) => {
-        const resourceToDisplay: DisplayResource = {
-            ...newResource,
-            link: newResource.link || '#', // Ensure link is a string
-        };
+        const id = `user-${Date.now()}`;
+        const resourceToDisplay: DisplayResource = { ...newResource, id, link: newResource.link || '#' };
         setContributedResources(prev => [resourceToDisplay, ...prev]);
+        setInteractions(prev => ({...prev, [id]: { likes: 0, comments: [] }}));
         setIsContributeOpen(false);
-        toast({
-            title: 'Contribution added!',
-            description: `Thank you for adding "${newResource.title}" to the library.`,
-        });
+        toast({ title: 'Contribution added!', description: `Thank you for adding "${newResource.title}".` });
     };
     
     const handleDownload = (file: File) => {
@@ -89,14 +146,42 @@ export default function LibraryPage() {
         URL.revokeObjectURL(url);
     };
 
-    const allResources = [...contributedResources, ...(results?.resources || [])];
+    const handleLike = (resourceId: string) => {
+        setInteractions(prev => ({
+            ...prev,
+            [resourceId]: {
+                likes: (prev[resourceId]?.likes || 0) + 1,
+                comments: prev[resourceId]?.comments || [],
+            }
+        }));
+    };
+
+    const handleAddComment = (resourceId: string, commentText: string) => {
+        const newComment: Comment = { id: Date.now(), user: 'You', text: commentText, avatar: 'Y' };
+        setInteractions(prev => ({
+            ...prev,
+            [resourceId]: {
+                likes: prev[resourceId]?.likes || 0,
+                comments: [...(prev[resourceId]?.comments || []), newComment],
+            }
+        }));
+    };
+    
+    const handleShare = (resource: DisplayResource) => {
+        const link = resource.link || window.location.href;
+        navigator.clipboard.writeText(link);
+        toast({ title: 'Link Copied!', description: 'The resource link has been copied to your clipboard.' });
+    };
 
     return (
         <div className="container mx-auto p-4 flex flex-col items-center">
-             <ContributeModal 
-                isOpen={isContributeOpen} 
-                onOpenChange={setIsContributeOpen}
-                onContribute={handleContribute}
+            <ContributeModal isOpen={isContributeOpen} onOpenChange={setIsContributeOpen} onContribute={handleContribute} />
+            <CommentDialog 
+                isOpen={!!commentingResource}
+                onOpenChange={() => setCommentingResource(null)}
+                resource={commentingResource}
+                comments={commentingResource ? interactions[commentingResource.id]?.comments || [] : []}
+                onAddComment={(text) => handleAddComment(commentingResource!.id, text)}
             />
             <div className="text-center mb-8">
                 <Library className="h-16 w-16 text-primary mx-auto mb-4" />
@@ -109,7 +194,7 @@ export default function LibraryPage() {
             <div className="flex w-full max-w-xl items-center space-x-2 mb-8">
                 <Input
                     type="text"
-                    placeholder="Search for a topic, e.g., 'Quantum Physics'"
+                    placeholder="Search for a topic..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -127,10 +212,10 @@ export default function LibraryPage() {
 
             {isLoading && <Loader2 className="mt-8 h-10 w-10 animate-spin text-primary" />}
 
-            {allResources.length > 0 && (
+            {filteredResources.length > 0 && (
                 <div className="w-full max-w-4xl space-y-4">
-                    {allResources.map((resource, index) => (
-                        <Card key={index} className="hover:shadow-md transition-shadow">
+                    {filteredResources.map((resource) => (
+                        <Card key={resource.id} className="hover:shadow-md transition-shadow">
                             <CardHeader>
                                 <div className="flex justify-between items-start">
                                     <div>
@@ -146,18 +231,24 @@ export default function LibraryPage() {
                             <CardContent>
                                 <p className="text-muted-foreground">{resource.description}</p>
                             </CardContent>
-                            <CardFooter className="flex justify-between">
-                                <div className="flex gap-2 items-center">
-                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Liked!'})}><ThumbsUp className="mr-2 h-4 w-4" /> Like</Button>
-                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Comments coming soon!'})}><MessageCircle className="mr-2 h-4 w-4" /> Comment</Button>
-                                    <Button variant="ghost" size="sm" onClick={() => toast({title: 'Shared!'})}><Share2 className="mr-2 h-4 w-4" /> Share</Button>
+                            <CardFooter className="flex justify-between items-center">
+                                <div className="flex gap-1 items-center">
+                                    <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)}>
+                                        <ThumbsUp className="mr-2 h-4 w-4" /> {interactions[resource.id]?.likes || 0}
+                                    </Button>
+                                    <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)}>
+                                        <MessageCircle className="mr-2 h-4 w-4" /> {interactions[resource.id]?.comments?.length || 0}
+                                    </Button>
+                                    <Button variant="ghost" size="sm" onClick={() => handleShare(resource)}>
+                                        <Share2 className="mr-2 h-4 w-4" /> Share
+                                    </Button>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Badge variant="outline">{resource.difficulty}</Badge>
                                     {resource.type === 'Document' && resource.file ? (
-                                        <Button onClick={() => handleDownload(resource.file!)} variant="link" className="px-0 text-primary font-semibold">Download</Button>
+                                        <Button onClick={() => handleDownload(resource.file!)} variant="default" size="sm">Download</Button>
                                     ) : (
-                                        <Button asChild variant="link" className="px-0 text-primary font-semibold">
+                                        <Button asChild variant="default" size="sm">
                                             <Link href={resource.link} target="_blank" rel="noopener noreferrer">Go to Resource</Link>
                                         </Button>
                                     )}
@@ -167,8 +258,11 @@ export default function LibraryPage() {
                     ))}
                 </div>
             )}
-             {!isLoading && allResources.length === 0 && results && (
-                <p className="text-center text-muted-foreground mt-8">No resources found for your query.</p>
+             {!isLoading && query && filteredResources.length === 0 && (
+                <p className="text-center text-muted-foreground mt-8">No resources found for your query "{query}".</p>
+             )}
+             {!isLoading && !query && filteredResources.length === 0 && (
+                <p className="text-center text-muted-foreground mt-8">The library is empty. Contribute a resource to get started!</p>
              )}
         </div>
     );

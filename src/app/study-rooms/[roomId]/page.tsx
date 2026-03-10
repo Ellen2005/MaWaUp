@@ -9,15 +9,15 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { mawaAssistantDebate, MawaAssistantDebateInput } from '@/ai/flows/mawa-assistant-debate';
+import { mawaAssistantDebate } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
   ScreenShare, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Map, ListTodo, Brain, Loader2
+  MessageCircle, Star, Map, Brain, Loader2, Zap
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 type Message = {
     role: 'user' | 'model';
@@ -25,10 +25,10 @@ type Message = {
 };
 
 const mockParticipants = [
-    { name: 'Alice', avatar: 'https://picsum.photos/seed/10/40/40', isMicOn: true, isAdmin: true },
-    { name: 'Bob', avatar: 'https://picsum.photos/seed/11/40/40', isMicOn: false },
-    { name: 'Charlie', avatar: 'https://picsum.photos/seed/12/40/40', isMicOn: true },
-    { name: 'You', avatar: 'https://picsum.photos/seed/13/40/40', isMicOn: true },
+    { name: 'Alice', avatar: 'https://picsum.photos/seed/10/40/40', isMicOn: true, isAdmin: true, isSpeaking: true },
+    { name: 'Bob', avatar: 'https://picsum.photos/seed/11/40/40', isMicOn: false, isAdmin: false, isSpeaking: false },
+    { name: 'Charlie', avatar: 'https://picsum.photos/seed/12/40/40', isMicOn: true, isAdmin: false, isSpeaking: false },
+    { name: 'You', avatar: 'https://picsum.photos/seed/13/40/40', isMicOn: true, isAdmin: false, isSpeaking: false },
 ];
 
 const mockChat = [
@@ -63,10 +63,7 @@ function AiDebateTab() {
 
     useEffect(() => {
         if (scrollAreaRef.current) {
-            scrollAreaRef.current.scrollTo({
-                top: scrollAreaRef.current.scrollHeight,
-                behavior: 'smooth',
-            });
+            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
         }
     }, [messages]);
 
@@ -83,7 +80,7 @@ function AiDebateTab() {
             setMessages(prev => [...prev, { role: 'model', content: output.response }]);
         } catch (error) {
             console.error('Error starting debate:', error);
-            toast({ variant: 'destructive', title: 'An error occurred' });
+            toast({ variant: 'destructive', title: 'An error occurred starting the debate.' });
             setMessages([]);
         }
         setIsLoading(false);
@@ -91,7 +88,6 @@ function AiDebateTab() {
 
     const handleSendReply = async () => {
         if (!currentMessage.trim() || isLoading) return;
-
         const newMessages: Message[] = [...messages, { role: 'user', content: currentMessage }];
         setMessages(newMessages);
         setCurrentMessage('');
@@ -104,7 +100,7 @@ function AiDebateTab() {
             setMessages(prev => [...prev, { role: 'model', content: output.response }]);
         } catch (error) {
             console.error('Error replying in debate:', error);
-            toast({ variant: 'destructive', title: 'An error occurred' });
+            toast({ variant: 'destructive', title: 'An error occurred during the debate.' });
         }
         setIsLoading(false);
     };
@@ -161,9 +157,49 @@ function AiDebateTab() {
 export default function StudyRoomPage() {
     const params = useParams();
     const [isMicOn, setIsMicOn] = useState(true);
-    const [isVideoOn, setIsVideoOn] = useState(true);
+    const [isVideoOn, setIsVideoOn] = useState(false);
     const [chatMessage, setChatMessage] = useState('');
-    const [showVoiceRoom, setShowVoiceRoom] = useState(true);
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        return () => {
+            if (videoRef.current?.srcObject) {
+                const stream = videoRef.current.srcObject as MediaStream;
+                stream.getTracks().forEach(track => track.stop());
+            }
+        };
+    }, []);
+
+    const toggleVideo = async () => {
+        if (isVideoOn) {
+            setIsVideoOn(false);
+            if (videoRef.current?.srcObject) {
+                const stream = videoRef.current.srcObject as MediaStream;
+                stream.getTracks().forEach(track => track.stop());
+                videoRef.current.srcObject = null;
+            }
+        } else {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                setHasCameraPermission(true);
+                setIsVideoOn(true);
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                }
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                setHasCameraPermission(false);
+                toast({
+                    variant: 'destructive',
+                    title: 'Camera Access Denied',
+                    description: 'Please enable camera permissions in your browser settings.',
+                });
+            }
+        }
+    };
+
 
     return (
         <div className="h-[calc(100vh-8rem)] w-full flex flex-col gap-4">
@@ -174,101 +210,64 @@ export default function StudyRoomPage() {
                 </div>
                  <TooltipProvider>
                     <div className="flex items-center gap-2 p-2 rounded-lg bg-muted">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant={isMicOn ? 'outline' : 'destructive'} size="icon" onClick={() => setIsMicOn(!isMicOn)}>
-                                    {isMicOn ? <Mic /> : <MicOff />}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent><p>Toggle Microphone</p></TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                 <Button variant={isVideoOn ? 'outline' : 'destructive'} size="icon" onClick={() => setIsVideoOn(!isVideoOn)}>
-                                    {isVideoOn ? <Video /> : <VideoOff />}
-                                </Button>
-                            </TooltipTrigger>
-                             <TooltipContent><p>Toggle Camera</p></TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon"><ScreenShare /></Button>
-                            </TooltipTrigger>
-                             <TooltipContent><p>Share Screen</p></TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Link href="/study-rooms">
+                        <Tooltip><TooltipTrigger asChild>
+                            <Button variant={isMicOn ? 'outline' : 'destructive'} size="icon" onClick={() => setIsMicOn(!isMicOn)}>
+                                {isMicOn ? <Mic /> : <MicOff />}
+                            </Button>
+                        </TooltipTrigger><TooltipContent><p>Toggle Microphone</p></TooltipContent></Tooltip>
+                        <Tooltip><TooltipTrigger asChild>
+                             <Button variant={isVideoOn ? 'outline' : 'destructive'} size="icon" onClick={toggleVideo}>
+                                {isVideoOn ? <Video /> : <VideoOff />}
+                            </Button>
+                        </TooltipTrigger><TooltipContent><p>Toggle Camera</p></TooltipContent></Tooltip>
+                        <Tooltip><TooltipTrigger asChild>
+                            <Button variant="outline" size="icon" onClick={() => toast({ title: "Screen sharing coming soon!" })}><ScreenShare /></Button>
+                        </TooltipTrigger><TooltipContent><p>Share Screen</p></TooltipContent></Tooltip>
+                        <Tooltip><TooltipTrigger asChild>
+                            <Link href="/study-rooms">
                                 <Button variant="destructive" size="icon"><PhoneOff /></Button>
-                                </Link>
-                            </TooltipTrigger>
-                             <TooltipContent><p>Leave Room</p></TooltipContent>
-                        </Tooltip>
+                            </Link>
+                        </TooltipTrigger><TooltipContent><p>Leave Room</p></TooltipContent></Tooltip>
                     </div>
                 </TooltipProvider>
             </header>
             
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 overflow-hidden">
-                {/* Main Content */}
                 <div className="lg:col-span-3 h-full flex flex-col">
-                    <Tabs defaultValue="whiteboard" className="w-full flex-1 flex flex-col">
+                    <Tabs defaultValue="session" className="w-full flex-1 flex flex-col">
                         <TabsList className="grid w-full grid-cols-5">
+                            <TabsTrigger value="session"><Video className="mr-2 h-4 w-4"/>Session</TabsTrigger>
                             <TabsTrigger value="whiteboard"><FilePenLine className="mr-2 h-4 w-4"/>Whiteboard</TabsTrigger>
                             <TabsTrigger value="notes"><NotebookText className="mr-2 h-4 w-4"/>Notes</TabsTrigger>
-                            <TabsTrigger value="mindmap"><Map className="mr-2 h-4 w-4"/>Mind Map</TabsTrigger>
-                            <TabsTrigger value="aichat"><Bot className="mr-2 h-4 w-4"/>AI Tutor</TabsTrigger>
                             <TabsTrigger value="aidebate"><Brain className="mr-2 h-4 w-4"/>AI Debate</TabsTrigger>
+                             <TabsTrigger value="focus"><Zap className="mr-2 h-4 w-4"/>Focus</TabsTrigger>
                         </TabsList>
-                        <TabsContent value="whiteboard" className="flex-1 mt-2">
-                             <FeaturePlaceholder title="Collaborative Whiteboard" description="Draw, write, and explain concepts visually with your group in real-time." icon={FilePenLine}>
-                                <div className="mt-4 p-2 border rounded-lg flex gap-2 bg-background">
-                                    <Button variant="ghost" size="sm" disabled>Pen</Button>
-                                    <Button variant="ghost" size="sm" disabled>Eraser</Button>
-                                    <Button variant="ghost" size="sm" disabled>Text</Button>
-                                    <Button variant="ghost" size="sm" disabled>Shapes</Button>
-                                </div>
-                             </FeaturePlaceholder>
+                        <TabsContent value="session" className="flex-1 mt-2">
+                             <Card className="h-full w-full">
+                                <CardContent className="p-2 h-full">
+                                    <div className="grid grid-cols-2 grid-rows-2 gap-2 h-full">
+                                        <div className="col-span-2 row-span-2 rounded-lg bg-muted flex items-center justify-center relative overflow-hidden">
+                                            <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                                            {!isVideoOn && <div className="absolute flex flex-col items-center text-muted-foreground"><VideoOff className="h-16 w-16" /><p className="mt-2">Your camera is off</p></div>}
+                                            {hasCameraPermission === false && (
+                                                <Alert variant="destructive" className="absolute bottom-4 left-4 max-w-sm">
+                                                    <AlertTitle>Camera Access Required</AlertTitle>
+                                                    <AlertDescription>Allow camera access to join the video session.</AlertDescription>
+                                                </Alert>
+                                            )}
+                                        </div>
+                                    </div>
+                                </CardContent>
+                             </Card>
                         </TabsContent>
-                        <TabsContent value="notes" className="flex-1 mt-2">
-                           <FeaturePlaceholder title="Shared Notes Editor" description="Take notes together in a real-time document editor with rich formatting." icon={NotebookText} />
-                        </TabsContent>
-                         <TabsContent value="mindmap" className="flex-1 mt-2">
-                           <FeaturePlaceholder title="Mind Map Tool" description="Visually organize your group's ideas and see connections between concepts." icon={Map} />
-                        </TabsContent>
-                        <TabsContent value="aichat" className="flex-1 mt-2">
-                             <FeaturePlaceholder title="AI Tutor" description="Ask @MaWaBot questions, get explanations, and generate practice problems." icon={Bot} />
-                        </TabsContent>
-                        <TabsContent value="aidebate" className="flex-1 mt-2">
-                            <AiDebateTab />
-                        </TabsContent>
+                        <TabsContent value="whiteboard" className="flex-1 mt-2"><FeaturePlaceholder title="Collaborative Whiteboard" description="Draw, write, and explain concepts visually with your group in real-time." icon={FilePenLine}/></TabsContent>
+                        <TabsContent value="notes" className="flex-1 mt-2"><FeaturePlaceholder title="Shared Notes Editor" description="Take notes together in a real-time document editor." icon={NotebookText} /></TabsContent>
+                        <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab /></TabsContent>
+                        <TabsContent value="focus" className="flex-1 mt-2"><FeaturePlaceholder title="Group Focus Mode" description="A shared Pomodoro timer to keep everyone in sync and on task." icon={Zap} /></TabsContent>
                     </Tabs>
                 </div>
 
-                {/* Side Panel */}
                 <div className="h-full flex flex-col gap-4 overflow-y-auto">
-                    {showVoiceRoom && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center justify-between text-lg">
-                                    <div className="flex items-center gap-2"><Mic /> Voice Room</div>
-                                    <Button variant="ghost" size="sm" onClick={() => setShowVoiceRoom(false)}>Hide</Button>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid grid-cols-4 gap-4">
-                                    {mockParticipants.map(p => (
-                                        <div key={p.name} className="flex flex-col items-center gap-2">
-                                            <Avatar className={`ring-2 ${p.isMicOn ? 'ring-green-500' : 'ring-transparent'}`}>
-                                                <AvatarImage src={p.avatar} />
-                                                <AvatarFallback>{p.name.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                            <p className="text-xs truncate">{p.name}</p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
                      <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-lg"><Users /> Participants ({mockParticipants.length})</CardTitle>
@@ -279,7 +278,7 @@ export default function StudyRoomPage() {
                                 {mockParticipants.map(p => (
                                     <div key={p.name} className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <Avatar className="h-8 w-8">
+                                            <Avatar className={`h-8 w-8 ${p.isSpeaking ? 'ring-2 ring-green-500' : ''}`}>
                                                 <AvatarImage src={p.avatar} />
                                                 <AvatarFallback>{p.name.charAt(0)}</AvatarFallback>
                                             </Avatar>
@@ -296,18 +295,14 @@ export default function StudyRoomPage() {
                         </CardContent>
                     </Card>
                     <Card className="flex-1 flex flex-col">
-                        <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2"><MessageCircle /> Chat</CardTitle>
-                        </CardHeader>
+                        <CardHeader><CardTitle className="text-lg flex items-center gap-2"><MessageCircle /> Chat</CardTitle></CardHeader>
                         <CardContent className="flex-1 overflow-hidden p-0">
                              <ScrollArea className="h-full p-6">
                                 <div className="space-y-4">
                                     {mockChat.map((chat, i) => (
                                         <div key={i} className={`flex flex-col ${chat.sender === 'You' ? 'items-end' : 'items-start'}`}>
                                             <span className="text-xs text-muted-foreground">{chat.sender}</span>
-                                            <div className={`p-2 rounded-lg max-w-[80%] ${chat.sender === 'You' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                                {chat.message}
-                                            </div>
+                                            <div className={`p-2 rounded-lg max-w-[80%] ${chat.sender === 'You' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{chat.message}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -316,9 +311,7 @@ export default function StudyRoomPage() {
                         <div className="p-4 border-t">
                             <div className="relative">
                                 <Input placeholder="Type a message..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10"/>
-                                <Button size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8">
-                                    <Send className="h-4 w-4" />
-                                </Button>
+                                <Button size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Send className="h-4 w-4" /></Button>
                             </div>
                         </div>
                     </Card>

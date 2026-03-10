@@ -246,6 +246,7 @@ function ProblemSolverTab() {
   const [currentMessage, setCurrentMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSolved, setIsSolved] = useState(false);
+  const [isAwaitingUserInput, setIsAwaitingUserInput] = useState(false);
   const { toast } = useToast();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -265,20 +266,22 @@ function ProblemSolverTab() {
     }
     setIsLoading(true);
     setIsSolved(false);
+    setMessages([]);
+    
     const firstUserMessage: Message = { role: 'user', content: initialProblem };
     setMessages([firstUserMessage]);
     
     const result = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history: [] });
 
     if (result.success) {
-        const output = result.data;
-        setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
-        if (output.isComplete) {
+        setMessages(prev => [...prev, { role: 'model', content: result.data.explanation }]);
+        if (result.data.isComplete) {
             setIsSolved(true);
+        } else {
+            setIsAwaitingUserInput(true);
         }
     } else {
-        console.error('Error in Problem Solver:', result.error);
-        toast({ variant: 'destructive', title: 'An error occurred', description: result.error || 'Failed to start solver session.' });
+        toast({ variant: 'destructive', title: 'An error occurred', description: result.error });
         setMessages([]);
     }
     setIsLoading(false);
@@ -289,6 +292,7 @@ function ProblemSolverTab() {
     setInitialProblem('');
     setIsSolved(false);
     setCurrentMessage('');
+    setIsAwaitingUserInput(false);
   };
 
   const handleSendReply = async () => {
@@ -298,6 +302,7 @@ function ProblemSolverTab() {
     setMessages(newMessages);
     setCurrentMessage('');
     setIsLoading(true);
+    setIsAwaitingUserInput(false);
 
     const history = newMessages.slice(1);
     const problemDesc = messages[0]?.content || initialProblem;
@@ -305,15 +310,16 @@ function ProblemSolverTab() {
     const result = await mawaAssistantProblemSolve({ problemDescription: problemDesc, history });
     
     if (result.success) {
-        const output = result.data;
-        setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
-        if (output.isComplete) {
+        setMessages(prev => [...prev, { role: 'model', content: result.data.explanation }]);
+        if (result.data.isComplete) {
             setIsSolved(true);
             toast({ title: 'Congratulations!', description: 'You solved the problem!' });
+        } else {
+            setIsAwaitingUserInput(true);
         }
     } else {
-        console.error('Error replying to solver:', result.error);
-        toast({ variant: 'destructive', title: 'An error occurred', description: result.error || 'Failed to get next step.' });
+        toast({ variant: 'destructive', title: 'An error occurred', description: result.error });
+        setIsAwaitingUserInput(true); // Allow user to try again
     }
     setIsLoading(false);
   };
@@ -326,7 +332,7 @@ function ProblemSolverTab() {
           Stuck on a problem? Describe it and let MAWA guide you to the solution, step-by-step.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent>
         {messages.length === 0 ? (
           <div className="space-y-4">
             <div className="grid w-full gap-1.5">
@@ -379,13 +385,13 @@ function ProblemSolverTab() {
               ) : (
                 <>
                   <Input
-                    placeholder="Type your answer here..."
+                    placeholder={isAwaitingUserInput ? "Type your answer here..." : "Waiting for MAWA..."}
                     value={currentMessage}
                     onChange={(e) => setCurrentMessage(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
-                    disabled={isLoading}
+                    disabled={isLoading || !isAwaitingUserInput}
                   />
-                  <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim()}>Send</Button>
+                  <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim() || !isAwaitingUserInput}>Send</Button>
                 </>
               )}
             </div>
@@ -588,19 +594,21 @@ function ChatbotTab() {
     const activeChat = chatState.activeChatId ? chatState.chats[chatState.activeChatId] : null;
 
     const handleSendMessage = async (input: string) => {
-        if (!input.trim() || !activeChat) return;
+        if (!input.trim() || !activeChat || !chatState.activeChatId) return;
     
         const userMessage: Message = { role: 'user', content: input };
         
         const updatedMessages = [...activeChat.messages, userMessage];
         const updatedChat = { ...activeChat, messages: updatedMessages };
-        const updatedChats = { ...chatState.chats, [chatState.activeChatId!]: updatedChat };
         
-        setChatState({ ...chatState, chats: updatedChats });
+        setChatState(prevState => ({ 
+            ...prevState, 
+            chats: { ...prevState.chats, [prevState.activeChatId!]: updatedChat } 
+        }));
         setIsLoading(true);
     
         try {
-          const history = updatedMessages.slice(0, -1); // Send all messages for context
+          const history = updatedMessages.slice(0, -1); // Send all messages for context, excluding the last user message
           const result = await mawaChatbot({ history, message: input });
           const modelMessage: Message = { role: 'model', content: result.response };
           
@@ -608,8 +616,10 @@ function ChatbotTab() {
               const currentChat = prevState.chats[prevState.activeChatId!];
               const finalMessages = [...currentChat.messages, modelMessage];
               const finalChat = { ...currentChat, messages: finalMessages };
-              const finalChats = { ...prevState.chats, [prevState.activeChatId!]: finalChat };
-              return { ...prevState, chats: finalChats };
+              return { 
+                  ...prevState, 
+                  chats: { ...prevState.chats, [prevState.activeChatId!]: finalChat } 
+              };
           });
 
         } catch (error) {
@@ -624,8 +634,10 @@ function ChatbotTab() {
               const currentChat = prevState.chats[prevState.activeChatId!];
               const finalMessages = [...currentChat.messages, errorMessage];
               const finalChat = { ...currentChat, messages: finalMessages };
-              const finalChats = { ...prevState.chats, [prevState.activeChatId!]: finalChat };
-              return { ...prevState, chats: finalChats };
+              return { 
+                  ...prevState, 
+                  chats: { ...prevState.chats, [prevState.activeChatId!]: finalChat }
+              };
           });
         } finally {
           setIsLoading(false);

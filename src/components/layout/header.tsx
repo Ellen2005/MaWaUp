@@ -27,6 +27,9 @@ const pageTitles: { [key: string]: string } = {
   '/library': 'Resource Library',
   '/analytics': 'Progress Analytics',
   '/settings': 'Settings',
+  '/inbox': 'Inbox',
+  '/focus': 'Focus Zone',
+  '/support': 'Support & FAQ'
 };
 
 const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
@@ -40,13 +43,6 @@ export function Header() {
       toast({
         title: "Logged Out",
         description: "You have been successfully logged out."
-      })
-    }
-    
-    const handleSupport = () => {
-       toast({
-        title: "Support",
-        description: "Redirecting to support page..."
       })
     }
 
@@ -89,10 +85,12 @@ export function Header() {
                   <span>Settings</span>
               </DropdownMenuItem>
             </Link>
-            <DropdownMenuItem onClick={handleSupport}>
-                <LifeBuoy className="mr-2 h-4 w-4" />
-                <span>Support</span>
-            </DropdownMenuItem>
+            <Link href="/support" passHref>
+                <DropdownMenuItem>
+                    <LifeBuoy className="mr-2 h-4 w-4" />
+                    <span>Support</span>
+                </DropdownMenuItem>
+            </Link>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { isSameDay, format } from 'date-fns';
+import { isSameDay, format, startOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 
 type EventType = 'assignment' | 'exam' | 'study';
@@ -29,8 +29,8 @@ const eventTypeStyles: Record<EventType, { bg: string, text: string, border: str
 export default function PlannerPage() {
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
     const [events, setEvents] = useState<Event[]>([
-        { id: 1, date: new Date(), title: 'Finish Calculus homework', type: 'assignment' },
-        { id: 2, date: new Date(), title: 'Prepare for Physics quiz', type: 'study' },
+        { id: 1, date: startOfDay(new Date()), title: 'Finish Calculus homework', type: 'assignment' },
+        { id: 2, date: startOfDay(new Date()), title: 'Prepare for Physics quiz', type: 'study' },
     ]);
     const { toast } = useToast();
 
@@ -43,7 +43,7 @@ export default function PlannerPage() {
             toast({
                 variant: 'destructive',
                 title: 'Missing information',
-                description: 'Please provide a title for the event.',
+                description: 'Please select a date and provide a title for the event.',
             });
             return;
         }
@@ -51,7 +51,7 @@ export default function PlannerPage() {
         const newEvent: Event = {
             id: Date.now(),
             title: newEventTitle,
-            date: selectedDate,
+            date: startOfDay(selectedDate),
             type: newEventType,
         };
         setEvents(prev => [...prev, newEvent].sort((a,b) => a.date.getTime() - b.date.getTime()));
@@ -83,8 +83,8 @@ export default function PlannerPage() {
                 </p>
             </div>
             
-            <div className="grid md:grid-cols-3 gap-6 items-start">
-                <Card className="md:col-span-2">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+                <Card className="lg:col-span-2">
                     <CardHeader>
                         <CardTitle>Calendar</CardTitle>
                     </CardHeader>
@@ -93,14 +93,15 @@ export default function PlannerPage() {
                             mode="single"
                             selected={selectedDate}
                             onSelect={setSelectedDate}
-                            className="p-0"
+                            className="p-0 rounded-md border"
                             modifiers={{
                                 hasEvent: events.map(e => e.date),
                             }}
                             modifiersStyles={{
                                 hasEvent: {
-                                    border: '2px solid hsl(var(--primary))',
-                                    borderRadius: '9999px',
+                                    fontWeight: 'bold',
+                                    textDecoration: 'underline',
+                                    textDecorationColor: 'hsl(var(--primary))',
                                 }
                             }}
                         />
@@ -129,7 +130,7 @@ export default function PlannerPage() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <Button type="submit" className="w-full">
+                                <Button type="submit" className="w-full" disabled={!selectedDate}>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Event
                                 </Button>
@@ -140,7 +141,7 @@ export default function PlannerPage() {
                     <Card>
                         <CardHeader>
                            <CardTitle>Schedule</CardTitle>
-                           <CardDescription>Events for {selectedDate ? format(selectedDate, 'PPP') : 'Today'}</CardDescription>
+                           <CardDescription>Events for {selectedDate ? format(selectedDate, 'PPP') : 'selected date'}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             {eventsForSelectedDay.length > 0 ? (
@@ -148,10 +149,10 @@ export default function PlannerPage() {
                                     {eventsForSelectedDay.map(event => (
                                         <li key={event.id} className={`flex items-center justify-between p-3 rounded-lg ${eventTypeStyles[event.type].bg} ${eventTypeStyles[event.type].text}`}>
                                             <div className="flex items-center gap-3">
-                                                <div className={`w-1.5 h-8 rounded-full ${eventTypeStyles[event.type].border.replace('border-', 'bg-')}`}></div>
+                                                <div className={`w-1.5 h-full rounded-full ${eventTypeStyles[event.type].border.replace('border-', 'bg-')}`}></div>
                                                 <span className="font-medium">{event.title}</span>
                                             </div>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteEvent(event.id)}>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-current" onClick={() => handleDeleteEvent(event.id)}>
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </li>
