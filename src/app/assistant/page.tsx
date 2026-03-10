@@ -23,14 +23,13 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
-import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera } from 'lucide-react';
+import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera, PanelLeft } from 'lucide-react';
 import {
   mawaAssistantSummarizeExplain,
   MawaAssistantSummarizeExplainOutput,
 } from '@/ai/flows/mawa-assistant-summarize-explain';
 import {
-  mawaAssistantProblemSolve,
-  MawaAssistantProblemSolveOutput,
+  mawaAssistantProblemSolve
 } from '@/ai/flows/mawa-assistant-problem-solve';
 import {
   mawaAssistantGenerateFlashcards,
@@ -41,6 +40,7 @@ import { useToast } from '@/hooks/use-toast';
 import { MawaChatbot, Message } from './mawa-chatbot';
 import { ChatHistorySidebar, ChatManager } from './chat-history-sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const initialChats: ChatManager = {
   activeChatId: 'new-1',
@@ -241,152 +241,131 @@ function SummarizeAndExplainTab() {
 
 function ProblemSolverTab() {
   const [problemDescription, setProblemDescription] = useState('');
-  const [userAttempt, setUserAttempt] = useState('');
-  const [mediaContent, setMediaContent] = useState<string | undefined>();
-  const [fileName, setFileName] = useState('');
-  const [result, setResult] = useState<MawaAssistantProblemSolveOutput | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [currentMessage, setCurrentMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isCameraOpen) {
-      if (videoRef.current?.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
-      return;
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTo({
+        top: scrollAreaRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
     }
-    const getCameraPermission = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({video: true});
-        setHasCameraPermission(true);
-        if (videoRef.current) videoRef.current.srcObject = stream;
-      } catch (error) {
-        setHasCameraPermission(false);
-        toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions.' });
-      }
-    };
-    getCameraPermission();
-  }, [isCameraOpen, toast]);
+  }, [messages]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => setMediaContent(loadEvent.target?.result as string);
-      reader.readAsDataURL(file);
-      setFileName(file.name);
-    }
-  };
-
-  const handleCaptureImage = () => {
-    if (videoRef.current && canvasRef.current) {
-        const context = canvasRef.current.getContext('2d');
-        canvasRef.current.width = videoRef.current.videoWidth;
-        canvasRef.current.height = videoRef.current.videoHeight;
-        context?.drawImage(videoRef.current, 0, 0);
-        setMediaContent(canvasRef.current.toDataURL('image/png'));
-        setFileName('capture.png');
-        setIsCameraOpen(false);
-    }
-  };
-
-  const handleSubmit = async () => {
+  const handleStartSolving = async () => {
     if (!problemDescription.trim()) {
       toast({ variant: 'destructive', title: 'Problem is required', description: 'Please describe the problem.' });
       return;
     }
     setIsLoading(true);
-    setResult(null);
+    setMessages([{ role: 'user', content: `Problem: ${problemDescription}` }]);
     try {
-      const output = await mawaAssistantProblemSolve({ problemDescription, userAttempt, mediaContent });
-      setResult(output);
+      const output = await mawaAssistantProblemSolve({ problemDescription, history: [] });
+      setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
     } catch (error) {
       console.error('Error in Problem Solver:', error);
-      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get a solution from AI.' });
+      toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to start solver session.' });
+      setMessages([]);
     }
     setIsLoading(false);
+    setProblemDescription('');
   };
-  
+
+  const handleSendReply = async () => {
+    if (!currentMessage.trim()) return;
+    
+    const newMessages: Message[] = [...messages, { role: 'user', content: currentMessage }];
+    setMessages(newMessages);
+    setCurrentMessage('');
+    setIsLoading(true);
+    
+    // Extract history from messages (excluding the initial problem description)
+    const history = newMessages.slice(1);
+    const initialProblem = messages[0]?.content.replace('Problem: ','') || '';
+
+    try {
+      const output = await mawaAssistantProblemSolve({ problemDescription: initialProblem, history });
+      setMessages(prev => [...prev, { role: 'model', content: output.explanation }]);
+    } catch (error) {
+       console.error('Error replying to solver:', error);
+       toast({ variant: 'destructive', title: 'An error occurred', description: 'Failed to get next step.' });
+    }
+    setIsLoading(false);
+  }
+
   return (
-    <>
     <Card>
       <CardHeader>
-        <CardTitle>Step-by-Step Problem Solver</CardTitle>
+        <CardTitle>Interactive Problem Solver</CardTitle>
         <CardDescription>
-          Stuck on a problem? Describe it, provide your attempt, and get guided feedback.
+          Stuck on a problem? Describe it and let MAWA guide you to the solution, step-by-step.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <FileUploadArea onFileChange={handleFileChange} fileName={fileName} onCameraClick={() => setIsCameraOpen(true)} />
-        <div className="grid w-full gap-1.5">
-          <Label htmlFor="problem-description">Problem Description</Label>
-          <Textarea
-            id="problem-description"
-            placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?'"
-            value={problemDescription}
-            onChange={(e) => setProblemDescription(e.target.value)}
-            rows={3}
-            disabled={isLoading}
-          />
-        </div>
-        <div className="grid w-full gap-1.5">
-          <Label htmlFor="user-attempt">Your Attempt (Optional)</Label>
-          <Textarea
-            id="user-attempt"
-            placeholder="Show me your work so I can give you feedback!"
-            value={userAttempt}
-            onChange={(e) => setUserAttempt(e.target.value)}
-            rows={3}
-            disabled={isLoading}
-          />
-        </div>
-        <Button onClick={handleSubmit} disabled={isLoading}>
-          {isLoading ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Thinking...</>
-          ) : (
-            <><Wand2 className="mr-2 h-4 w-4" /> Solve</>
-          )}
-        </Button>
-      </CardContent>
-      {result && (
-        <CardFooter>
-          <Card className="w-full">
-            <CardHeader><CardTitle>Guided Solution</CardTitle></CardHeader>
-            <CardContent><p className="text-sm text-muted-foreground whitespace-pre-wrap">{result.explanation}</p></CardContent>
-          </Card>
-        </CardFooter>
-      )}
-    </Card>
-     <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
-        <DialogContent className="sm:max-w-[625px]">
-            <DialogHeader>
-                <DialogTitle>Take a Picture of the Problem</DialogTitle>
-                <DialogDescription>Position the problem in the frame and capture.</DialogDescription>
-            </DialogHeader>
-            <div className="my-4">
-                <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
-                <canvas ref={canvasRef} className="hidden" />
-                {hasCameraPermission === false && (
-                    <Alert variant="destructive" className="mt-4">
-                        <AlertTitle>Camera Access Denied</AlertTitle>
-                        <AlertDescription>Please enable camera permissions to use this feature.</AlertDescription>
-                    </Alert>
-                )}
+        {messages.length === 0 ? (
+          <div className="space-y-4">
+            <div className="grid w-full gap-1.5">
+              <Label htmlFor="problem-description">Problem Description</Label>
+              <Textarea
+                id="problem-description"
+                placeholder="e.g., 'How do I solve for x in 2x + 5 = 15?'"
+                value={problemDescription}
+                onChange={(e) => setProblemDescription(e.target.value)}
+                rows={4}
+                disabled={isLoading}
+              />
             </div>
-            <DialogFooter>
-                <Button variant="secondary" onClick={() => setIsCameraOpen(false)}>Cancel</Button>
-                <Button onClick={handleCaptureImage} disabled={!hasCameraPermission}><Camera className="mr-2 h-4 w-4" /> Capture</Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
-    </>
+            <Button onClick={handleStartSolving} disabled={isLoading}>
+              {isLoading ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Starting Solver...</>
+              ) : (
+                <><Wand2 className="mr-2 h-4 w-4" /> Start Solving</>
+              )}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col h-[500px]">
+            <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
+              <div className="space-y-4">
+                {messages.map((message, index) => (
+                  <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
+                    {message.role === 'model' && <Bot className="w-6 h-6 text-primary flex-shrink-0" />}
+                    <div className={`p-3 rounded-lg max-w-[85%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    </div>
+                  </div>
+                ))}
+                {isLoading && (
+                  <div className="flex items-start gap-3">
+                    <Bot className="w-6 h-6 text-primary flex-shrink-0" />
+                    <div className="p-3 rounded-lg bg-muted flex items-center">
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            <div className="mt-4 flex gap-2">
+              <Input 
+                placeholder="Type your answer here..."
+                value={currentMessage}
+                onChange={(e) => setCurrentMessage(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
+                disabled={isLoading}
+              />
+              <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim()}>Send</Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
+
 
 function Flashcard({ front, back }: { front: string; back: string }) {
     const [isFlipped, setIsFlipped] = useState(false);
@@ -568,6 +547,7 @@ function FlashcardGeneratorTab() {
 function ChatbotTab() {
     const [chatState, setChatState] = useLocalStorage<ChatManager>('mawa-chat-history', initialChats);
     const [isLoading, setIsLoading] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const { toast } = useToast();
 
     const activeChat = chatState.activeChatId ? chatState.chats[chatState.activeChatId] : null;
@@ -585,7 +565,7 @@ function ChatbotTab() {
         setIsLoading(true);
     
         try {
-          const history = updatedMessages.slice(1, -1); // Exclude initial prompt and latest user message
+          const history = updatedMessages.slice(0, -1); // Send all messages for context
           const result = await mawaChatbot({ history, message: input });
           const modelMessage: Message = { role: 'model', content: result.response };
           
@@ -618,9 +598,19 @@ function ChatbotTab() {
     };
 
     return (
-        <div className="flex gap-4 h-[calc(100vh-22rem)]">
-            <ChatHistorySidebar chatManager={chatState} setChatManager={setChatState} />
-            <div className="flex-1">
+        <div className="flex border rounded-lg h-[calc(100vh-20rem)] bg-card">
+            <div className={`transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-0'} overflow-hidden`}>
+                <ChatHistorySidebar chatManager={chatState} setChatManager={setChatState} />
+            </div>
+            <div className="flex-1 flex flex-col relative">
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-2 left-2 z-10 bg-card hover:bg-muted"
+                    onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                >
+                    <PanelLeft />
+                </Button>
                 {activeChat ? (
                     <MawaChatbot 
                         messages={activeChat.messages}
@@ -628,11 +618,9 @@ function ChatbotTab() {
                         isLoading={isLoading}
                     />
                 ) : (
-                    <Card className="w-full h-full flex items-center justify-center">
-                        <CardContent>
-                            <p>Select a chat or start a new one.</p>
-                        </CardContent>
-                    </Card>
+                    <div className="w-full h-full flex items-center justify-center">
+                        <p>Select a chat or start a new one.</p>
+                    </div>
                 )}
             </div>
         </div>

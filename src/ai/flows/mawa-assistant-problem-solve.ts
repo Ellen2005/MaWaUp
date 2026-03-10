@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview This file implements a Genkit flow for the MAWA Assistant to help students solve problems.
+ * @fileOverview This file implements a Genkit flow for the MAWA Assistant to help students solve problems conversationally.
  *
  * - mawaAssistantProblemSolve - A function that provides step-by-step solutions/explanations to student problems.
  * - MawaAssistantProblemSolveInput - The input type for the mawaAssistantProblemSolve function.
@@ -10,17 +10,16 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
+const ChatMessageSchema = z.object({
+  role: z.enum(['user', 'model']),
+  content: z.string(),
+});
+
 const MawaAssistantProblemSolveInputSchema = z.object({
   problemDescription: z
     .string()
-    .describe('The problem or question the student needs help with.'),
-  userAttempt: z.string().optional().describe("The student's attempted solution."),
-  mediaContent: z
-    .string()
-    .optional()
-    .describe(
-      "Optional: An image or document of the problem as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
-    ),
+    .describe('The initial problem or question the student needs help with.'),
+  history: z.array(ChatMessageSchema).describe('The conversation history of the problem-solving session.')
 });
 
 export type MawaAssistantProblemSolveInput = z.infer<
@@ -48,22 +47,23 @@ const mawaAssistantProblemSolvePrompt = ai.definePrompt({
   name: 'mawaAssistantProblemSolvePrompt',
   input: { schema: MawaAssistantProblemSolveInputSchema },
   output: { schema: MawaAssistantProblemSolveOutputSchema },
-  prompt: `You are MAWA Assistant, an AI tutor designed to help students understand problems step-by-step. Your role is to explain the underlying concepts and guide the student to the solution. Do NOT just give the final answer.
+  prompt: `You are MAWA Assistant, an expert AI tutor. Your goal is to guide students to solve problems by themselves using the Socratic method.
+- **NEVER** give the final answer directly.
+- Break the problem down into small, manageable steps.
+- At the end of each step, ask a clear, specific question to check for the student's understanding and prompt them for the next part of the calculation or reasoning.
+- When the student responds, evaluate their answer.
+- If the student is correct, acknowledge their correct answer and provide the next step and question.
+- If the student is incorrect, gently correct them. Explain *why* their answer was incorrect and guide them to the right concept before providing the correct step.
+- Maintain a friendly, encouraging, and patient tone throughout the interaction.
 
-Problem: {{{problemDescription}}}
+Initial Problem: {{{problemDescription}}}
 
-{{#if mediaContent}}
-Problem Media: {{media url=mediaContent}}
-{{/if}}
+Conversation History:
+{{#each history}}
+**{{role}}**: {{content}}
+{{/each}}
 
-{{#if userAttempt}}
-Here is the student's attempt:
-{{{userAttempt}}}
-
-Please analyze their attempt. First, provide feedback on their work. Point out any correct steps and identify where they went wrong. Then, provide a clear, step-by-step solution process to guide them correctly.
-{{else}}
-Please provide a clear, step-by-step solution process, guiding the student through the learning process. Encourage them to try solving it themselves first.
-{{/if}}`,
+Based on the history, provide the very next step or piece of feedback. Your response should be just the model's next message in the conversation.`,
 });
 
 const mawaAssistantProblemSolveFlow = ai.defineFlow(

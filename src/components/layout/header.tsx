@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { LifeBuoy, LogOut, Settings, User } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
 
 const pageTitles: { [key: string]: string } = {
   '/': 'Dashboard',
@@ -31,7 +33,22 @@ const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
 
 export function Header() {
     const pathname = usePathname();
+    const { toast } = useToast();
     const title = pageTitles[pathname] || 'MaWaUp';
+
+    const handleLogout = () => {
+      toast({
+        title: "Logged Out",
+        description: "You have been successfully logged out."
+      })
+    }
+    
+    const handleSupport = () => {
+       toast({
+        title: "Support",
+        description: "Redirecting to support page..."
+      })
+    }
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
@@ -60,20 +77,24 @@ export function Header() {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-                <User className="mr-2 h-4 w-4" />
-                <span>Profile</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Settings</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
+            <Link href="/settings" passHref>
+              <DropdownMenuItem>
+                  <User className="mr-2 h-4 w-4" />
+                  <span>Profile</span>
+              </DropdownMenuItem>
+            </Link>
+            <Link href="/settings" passHref>
+              <DropdownMenuItem>
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>Settings</span>
+              </DropdownMenuItem>
+            </Link>
+            <DropdownMenuItem onClick={handleSupport}>
                 <LifeBuoy className="mr-2 h-4 w-4" />
                 <span>Support</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Log out</span>
             </DropdownMenuItem>

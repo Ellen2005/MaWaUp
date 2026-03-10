@@ -11,15 +11,29 @@ import { Separator } from '@/components/ui/separator';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
 
+type Theme = 'light' | 'dark' | 'system';
+
 export default function SettingsPage() {
     const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
     const { toast } = useToast();
     
+    const [name, setName] = useState('Student Name');
+    const [theme, setTheme] = useState<Theme>('dark');
+    const [notifications, setNotifications] = useState({
+        email: true,
+        push: false,
+        reminders: true,
+    });
+
     const handleSaveChanges = () => {
         toast({
             title: 'Settings Saved',
             description: 'Your changes have been saved successfully.',
         });
+    };
+
+    const handleNotificationChange = (id: keyof typeof notifications, checked: boolean) => {
+        setNotifications(prev => ({ ...prev, [id]: checked }));
     };
 
     return (
@@ -49,7 +63,7 @@ export default function SettingsPage() {
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="fullName">Full Name</Label>
-                            <Input id="fullName" defaultValue="Student Name" />
+                            <Input id="fullName" value={name} onChange={e => setName(e.target.value)} />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="email">Email Address</Label>
@@ -72,9 +86,9 @@ export default function SettingsPage() {
                             <p className="text-sm text-muted-foreground">Choose between light, dark, or system theme.</p>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm">Light</Button>
-                            <Button variant="secondary" size="sm">Dark</Button>
-                            <Button variant="outline" size="sm">System</Button>
+                            <Button variant={theme === 'light' ? 'secondary' : 'outline'} size="sm" onClick={() => setTheme('light')}>Light</Button>
+                            <Button variant={theme === 'dark' ? 'secondary' : 'outline'} size="sm" onClick={() => setTheme('dark')}>Dark</Button>
+                            <Button variant={theme === 'system' ? 'secondary' : 'outline'} size="sm" onClick={() => setTheme('system')}>System</Button>
                         </div>
                     </div>
                 </CardContent>
@@ -89,26 +103,26 @@ export default function SettingsPage() {
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label>Email Notifications</Label>
+                            <Label htmlFor="email-notifications">Email Notifications</Label>
                             <p className="text-sm text-muted-foreground">Receive updates about your account and new features.</p>
                         </div>
-                        <Switch id="email-notifications" defaultChecked />
+                        <Switch id="email-notifications" checked={notifications.email} onCheckedChange={(checked) => handleNotificationChange('email', checked)} />
                     </div>
                     <Separator />
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label>Push Notifications</Label>
+                            <Label htmlFor="push-notifications">Push Notifications</Label>
                             <p className="text-sm text-muted-foreground">Get instant alerts on your devices.</p>
                         </div>
-                        <Switch id="push-notifications" />
+                        <Switch id="push-notifications" checked={notifications.push} onCheckedChange={(checked) => handleNotificationChange('push', checked)} />
                     </div>
                      <Separator />
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label>Study Reminders</Label>
+                            <Label htmlFor="study-reminders">Study Reminders</Label>
                             <p className="text-sm text-muted-foreground">Notifications for upcoming deadlines and study sessions.</p>
                         </div>
-                        <Switch id="study-reminders" defaultChecked />
+                        <Switch id="study-reminders" checked={notifications.reminders} onCheckedChange={(checked) => handleNotificationChange('reminders', checked)} />
                     </div>
                 </CardContent>
             </Card>
