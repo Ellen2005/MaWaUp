@@ -25,7 +25,7 @@ const ResourceSchema = z.object({
     .string()
     .describe('A brief summary or description of the resource.'),
   type: z
-    .enum(['Book', 'Article', 'Video Lecture', 'Flashcards', 'Quiz', 'Tool'])
+    .enum(['Book', 'Article', 'Video Lecture', 'Flashcards', 'Quiz', 'Tool', 'Document', 'Blog', 'Course Link'])
     .describe('The type of educational material.'),
   link: z.string().url().describe('A hypothetical URL or identifier for the resource.'),
   subject: z.string().describe('The academic subject the resource belongs to.'),
@@ -43,10 +43,30 @@ export type AiResourceFinderSearchOutput = z.infer<
   typeof AiResourceFinderSearchOutputSchema
 >;
 
+export type AiResourceFinderSearchResult =
+  | {
+      success: true;
+      data: AiResourceFinderSearchOutput;
+    }
+  | {
+      success: false;
+      error: string;
+    };
+
+
 export async function aiResourceFinderSearch(
   input: AiResourceFinderSearchInput
-): Promise<AiResourceFinderSearchOutput> {
-  return aiResourceFinderSearchFlow(input);
+): Promise<AiResourceFinderSearchResult> {
+    try {
+        const output = await aiResourceFinderSearchFlow(input);
+        return { success: true, data: output };
+    } catch (e: any) {
+        console.error('Error in aiResourceFinderSearch:', e);
+        if (e.message && e.message.includes('RESOURCE_EXHAUSTED')) {
+            return { success: false, error: 'API rate limit exceeded. Please try again in a few minutes.' };
+        }
+        return { success: false, error: 'An unexpected error occurred while searching for resources.' };
+    }
 }
 
 const aiResourceFinderSearchPrompt = ai.definePrompt({

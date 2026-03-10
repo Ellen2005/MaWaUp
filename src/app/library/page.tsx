@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { aiResourceFinderSearch, AiResourceFinderSearchOutput, AiResourceFinderSearchInput } from '@/ai/flows/ai-resource-finder-search';
+import { aiResourceFinderSearch, AiResourceFinderSearchOutput } from '@/ai/flows/ai-resource-finder-search';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -48,17 +48,20 @@ export default function LibraryPage() {
         }
         setIsLoading(true);
         setResults(null);
-        try {
-            const output = await aiResourceFinderSearch({ query });
-            setResults(output);
-        } catch (error) {
-            console.error('Error searching resources:', error);
+        
+        const result = await aiResourceFinderSearch({ query });
+
+        if (result.success) {
+            setResults(result.data);
+        } else {
+            console.error('Error searching resources:', result.error);
             toast({
                 variant: 'destructive',
                 title: 'An error occurred',
-                description: 'Failed to search for resources. Please try again.',
+                description: result.error,
             });
         }
+        
         setIsLoading(false);
     };
 
