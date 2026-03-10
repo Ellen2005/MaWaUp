@@ -34,7 +34,7 @@ const EssayQuestionSchema = z.object({
 });
 
 // Union schema for any question type
-export const QuizQuestionSchema = z.union([
+const QuizQuestionSchema = z.union([
   MultipleChoiceQuestionSchema,
   ShortAnswerQuestionSchema,
   EssayQuestionSchema,
