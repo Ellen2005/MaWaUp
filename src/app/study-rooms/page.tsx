@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { UsersRound, ScreenShare, MessageSquare, ListTodo, PlusCircle, Lock, Globe } from "lucide-react";
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { Badge } from '@/components/ui/badge';
 
 const mockRooms = [
     { id: 1, name: 'Quantum Mechanics Study Sesh', members: 12, isPublic: true, subject: 'Physics' },
