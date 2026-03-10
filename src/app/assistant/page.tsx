@@ -573,6 +573,11 @@ function ChatbotTab() {
     const [isLoading, setIsLoading] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const { toast } = useToast();
+    const [isClient, setIsClient] = useState(false);
+
+    useEffect(() => {
+      setIsClient(true);
+    }, []);
 
     const activeChat = chatState.activeChatId ? chatState.chats[chatState.activeChatId] : null;
 
@@ -620,6 +625,14 @@ function ChatbotTab() {
           setIsLoading(false);
         }
     };
+
+    if (!isClient) {
+        return (
+            <div className="flex items-center justify-center border rounded-lg h-[calc(100vh-20rem)] bg-card">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            </div>
+        );
+    }
 
     return (
         <div className="flex border rounded-lg h-[calc(100vh-20rem)] bg-card">
