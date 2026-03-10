@@ -156,7 +156,7 @@ function SummarizeAndExplainTab() {
     try {
       const output = await mawaAssistantSummarizeExplain({ lectureContent, mediaContent });
       setResult(output);
-    } catch (error) => {
+    } catch (error) {
       console.error('Error in Summarize & Explain:', error);
       toast({
         variant: 'destructive',
