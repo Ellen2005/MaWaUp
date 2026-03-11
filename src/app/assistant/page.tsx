@@ -228,7 +228,7 @@ function SummarizeAndExplainTab() {
                     <Alert variant="destructive" className="mt-4">
                         <AlertTitle>Camera Access Denied</AlertTitle>
                         <AlertDescription>
-                            Please enable camera permissions in your browser settings to use this feature.
+                          Camera access is required. Please go to your browser's site settings for this page and grant camera permission. You may need to refresh the page afterward.
                         </AlertDescription>
                     </Alert>
                 )}
@@ -574,7 +574,9 @@ function FlashcardGeneratorTab() {
                 {hasCameraPermission === false && (
                     <Alert variant="destructive" className="mt-4">
                         <AlertTitle>Camera Access Denied</AlertTitle>
-                        <AlertDescription>Please enable camera permissions to use this feature.</AlertDescription>
+                        <AlertDescription>
+                          Camera access is required. Please go to your browser's site settings for this page and grant camera permission. You may need to refresh the page afterward.
+                        </AlertDescription>
                     </Alert>
                 )}
             </div>

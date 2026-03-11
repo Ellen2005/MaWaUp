@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
-import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 
 type DebateMessage = {
     role: 'user' | 'model';
@@ -56,14 +56,13 @@ type StudyRoom = {
     members: string[];
 };
 
-function AiDebateTab() {
+function AiDebateTab({ room }: { room: StudyRoom }) {
     const { roomId } = useParams() as { roomId: string };
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     
-    const [topic, setTopic] = useState('');
-    const [userStance, setUserStance] = useState('');
+    const [newTopic, setNewTopic] = useState('');
     const [currentMessage, setCurrentMessage] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
@@ -72,7 +71,7 @@ function AiDebateTab() {
         return doc(firestore, 'studyRooms', roomId, 'debate', 'singleton');
     }, [firestore, roomId]);
 
-    const { data: debateState, isLoading: isDebateLoading } = useDoc<StudyRoomDebate>(debateRef as any);
+    const { data: debateState, isLoading: isDebateLoading } = useDoc<StudyRoomDebate>(debateRef);
     
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -83,25 +82,22 @@ function AiDebateTab() {
     }, [debateState?.messages]);
 
     const handleStartDebate = async () => {
-        if (!topic.trim() || !userStance.trim() || !user || !debateRef) {
-            toast({ variant: 'destructive', title: 'Missing information or user not logged in.' });
+        if (!newTopic.trim() || !user || !debateRef) {
+            toast({ variant: 'destructive', title: 'A topic is required to start the debate.' });
             return;
         }
         setIsLoading(true);
         
-        const firstUserMessage: DebateMessage = { role: 'user', content: userStance, authorName: user.displayName || 'Anonymous' };
+        const firstMessage: DebateMessage = { role: 'model', content: `The debate has begun! The topic is: **${newTopic}**. What are your opening thoughts?` };
         
         try {
-            const mawaInput: MawaAssistantDebateInput = { topic, userStance, history: [] };
-            const output = await mawaAssistantDebate(mawaInput);
-            
             const newDebateState: StudyRoomDebate = {
-                topic,
-                initialStance: userStance,
-                messages: [firstUserMessage, { role: 'model', content: output.response }]
+                topic: newTopic,
+                initialStance: "N/A", // Not relevant for group debate
+                messages: [firstMessage]
             };
             await setDoc(debateRef, newDebateState);
-            
+            setNewTopic('');
         } catch (error) {
             console.error('Error starting debate:', error);
             toast({ variant: 'destructive', title: 'An error occurred starting the debate.' });
@@ -116,29 +112,31 @@ function AiDebateTab() {
         const updatedMessages = [...debateState.messages, newUserMessage];
         
         // Optimistically update the UI
-        await setDoc(debateRef, { ...debateState, messages: updatedMessages }, { merge: true });
+        await updateDoc(debateRef, { messages: updatedMessages });
         
         setIsLoading(true);
         setCurrentMessage('');
 
         try {
-            const mawaInput = {
+            const mawaInput: MawaAssistantDebateInput = {
                 topic: debateState.topic,
-                userStance: debateState.initialStance,
+                userStance: "Group Debate", // Context for the AI
                 history: updatedMessages
             };
             const output = await mawaAssistantDebate(mawaInput);
             
             const finalMessages = [...updatedMessages, { role: 'model', content: output.response }];
-            await setDoc(debateRef, { ...debateState, messages: finalMessages }, { merge: true });
+            await updateDoc(debateRef, { messages: finalMessages });
 
         } catch (error) {
             console.error('Error replying in debate:', error);
             toast({ variant: 'destructive', title: 'An error occurred during the debate.' });
-            // Revert optimistic update on error if needed
+            // Optionally revert optimistic update on error
         }
         setIsLoading(false);
     };
+    
+    const isAdmin = user?.uid === room.adminId;
 
     return (
          <Card className="h-full">
@@ -148,43 +146,47 @@ function AiDebateTab() {
                     <div className="m-auto flex flex-col items-center text-center max-w-lg gap-4">
                         <Brain className="h-16 w-16 text-primary" />
                         <h3 className="text-2xl font-bold">AI Debate Arena</h3>
-                        <p className="text-muted-foreground">Sharpen your arguments by debating against an AI. Enter a topic and your stance to begin.</p>
-                        <div className="w-full space-y-4 pt-4">
-                            <Input placeholder="Debate Topic, e.g., 'Is Artificial Intelligence a threat?'" value={topic} onChange={e => setTopic(e.target.value)} />
-                            <Input placeholder="Your Stance, e.g., 'AI is a major threat to humanity.'" value={userStance} onChange={e => setUserStance(e.target.value)} />
-                            <Button onClick={handleStartDebate} disabled={isLoading} className="w-full">
-                                {isLoading ? <Loader2 className="animate-spin" /> : 'Start Debate'}
-                            </Button>
-                        </div>
+                        <p className="text-muted-foreground">Sharpen your arguments by debating against an AI. The room admin can set a topic to begin.</p>
+                        {isAdmin && (
+                            <div className="w-full space-y-4 pt-4">
+                                <Input placeholder="Set Debate Topic, e.g., 'Is Artificial Intelligence a threat?'" value={newTopic} onChange={e => setNewTopic(e.target.value)} />
+                                <Button onClick={handleStartDebate} disabled={isLoading} className="w-full">
+                                    {isLoading ? <Loader2 className="animate-spin" /> : 'Start Debate'}
+                                </Button>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div className="flex flex-col h-full">
                         <div className="pb-4 border-b mb-4">
-                            <h4 className="font-bold text-lg">{debateState.topic}</h4>
+                            <CardTitle>{debateState.topic}</CardTitle>
+                            <CardDescription>A collaborative debate with MAWA Bot.</CardDescription>
                         </div>
                         <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
                             <div className="space-y-4">
                                 {debateState.messages.map((message, index) => (
-                                <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
-                                    {message.role === 'model' && <Bot className="w-6 h-6 text-primary flex-shrink-0" />}
-                                    <div className={`p-3 rounded-lg max-w-[85%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                    {message.role === 'model' && <Avatar className="h-8 w-8 border-2 border-primary"><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar>}
+                                    
+                                    <div className={`p-3 rounded-lg max-w-[85%] ${message.role === 'user' ? 'bg-muted' : 'bg-primary text-primary-foreground'}`}>
                                         {message.role === 'user' && <p className="text-xs font-bold mb-1">{message.authorName}</p>}
                                         <p className="whitespace-pre-wrap">{message.content}</p>
                                     </div>
+                                    {message.role === 'user' && <Avatar className="h-8 w-8"><AvatarFallback>{message.authorName?.charAt(0)}</AvatarFallback></Avatar>}
                                 </div>
                                 ))}
                                 {isLoading && (
                                 <div className="flex items-start gap-3">
-                                    <Bot className="w-6 h-6 text-primary flex-shrink-0" />
+                                    <Avatar className="h-8 w-8 border-2 border-primary"><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar>
                                     <div className="p-3 rounded-lg bg-muted flex items-center">
-                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                      <Loader2 className="w-5 h-5 animate-spin" />
                                     </div>
                                 </div>
                                 )}
                             </div>
                         </ScrollArea>
                         <div className="mt-4 flex gap-2">
-                            <Input placeholder="Your counter-argument..." value={currentMessage} onChange={(e) => setCurrentMessage(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendReply()} disabled={isLoading} />
+                            <Input placeholder="Your argument..." value={currentMessage} onChange={(e) => setCurrentMessage(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendReply()} disabled={isLoading} />
                             <Button onClick={handleSendReply} disabled={isLoading || !currentMessage.trim()}>Send</Button>
                         </div>
                     </div>
@@ -278,7 +280,7 @@ export default function StudyRoomPage() {
                 toast({
                     variant: 'destructive',
                     title: 'Camera Access Denied',
-                    description: 'Please enable camera permissions in your browser settings.',
+                    description: "Please enable camera permissions in your browser's site settings.",
                 });
             }
         }
@@ -405,8 +407,8 @@ export default function StudyRoomPage() {
                                             {!isVideoOn && <div className="absolute flex flex-col items-center text-muted-foreground"><VideoOff className="h-16 w-16" /><p className="mt-2">Your camera is off</p></div>}
                                             {hasCameraPermission === false && (
                                                 <Alert variant="destructive" className="absolute bottom-4 left-4 max-w-sm">
-                                                    <AlertTitle>Camera Access Required</AlertTitle>
-                                                    <AlertDescription>Allow camera access to join the video session.</AlertDescription>
+                                                    <AlertTitle>Camera Access Denied</AlertTitle>
+                                                    <AlertDescription>Please enable camera permissions in your browser's site settings to use this feature.</AlertDescription>
                                                 </Alert>
                                             )}
                                         </div>
@@ -445,7 +447,7 @@ export default function StudyRoomPage() {
                                 </CardContent>
                             </Card>
                         </TabsContent>
-                        <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab /></TabsContent>
+                        <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab room={room} /></TabsContent>
                         <TabsContent value="focus" className="flex-1 mt-2">
                              <Card className="h-full border-dashed">
                                 <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
