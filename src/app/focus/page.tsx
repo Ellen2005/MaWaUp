@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Zap, Play, Pause, RefreshCw, Music } from 'lucide-react';
+import { Zap, Play, Pause, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
@@ -14,11 +14,22 @@ const timeSettings: Record<TimerMode, number> = {
     longBreak: 15 * 60,
 };
 
+// Base64 encoded WAV file for a simple alarm sound
+const alarmSound = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
 export default function FocusZonePage() {
     const [mode, setMode] = useState<TimerMode>('work');
     const [timeLeft, setTimeLeft] = useState(timeSettings.work);
     const [isActive, setIsActive] = useState(false);
     const { toast } = useToast();
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+
+    useEffect(() => {
+        // Pre-load the audio element
+        if (typeof window !== 'undefined') {
+            audioRef.current = new Audio(alarmSound);
+        }
+    }, []);
 
     useEffect(() => {
         let interval: NodeJS.Timeout | null = null;
@@ -29,8 +40,15 @@ export default function FocusZonePage() {
             }, 1000);
         } else if (timeLeft === 0) {
             setIsActive(false);
-            // Here you could auto-play a sound
+            audioRef.current?.play();
             toast({ title: "Time's up!", description: `Your ${mode === 'work' ? 'work session' : 'break'} is over.` });
+            
+            // Automatically switch to the next mode
+            if (mode === 'work') {
+                switchMode('shortBreak');
+            } else {
+                switchMode('work');
+            }
         }
 
         return () => {
@@ -49,10 +67,6 @@ export default function FocusZonePage() {
     };
 
     const switchMode = (newMode: TimerMode) => {
-        if (isActive) {
-            toast({ variant: 'destructive', title: "Can't switch mode while timer is active."});
-            return;
-        }
         resetTimer(newMode);
     };
     
@@ -96,16 +110,6 @@ export default function FocusZonePage() {
                         <Button size="lg" variant="secondary" onClick={() => resetTimer()}>
                             <RefreshCw className="mr-2"/> Reset
                         </Button>
-                    </div>
-
-                    <div className="w-full pt-6">
-                        <h4 className="font-semibold mb-2">Calming Sounds</h4>
-                        <div className="flex justify-center gap-2">
-                            <Button variant="outline" size="sm" disabled><Music className="mr-2"/>Rain</Button>
-                            <Button variant="outline" size="sm" disabled><Music className="mr-2"/>Forest</Button>
-                            <Button variant="outline" size="sm" disabled><Music className="mr-2"/>Cafe</Button>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-2">Background sounds coming soon.</p>
                     </div>
 
                 </CardContent>

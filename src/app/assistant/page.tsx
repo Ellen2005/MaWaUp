@@ -609,17 +609,14 @@ function ChatbotTab() {
     
         const userMessage: Message = { role: 'user', content: input };
         
-        const updatedMessages = [...activeChat.messages, userMessage];
-        const updatedChat = { ...activeChat, messages: updatedMessages };
-        
-        setChatState(prevState => ({ 
-            ...prevState, 
-            chats: { ...prevState.chats, [prevState.activeChatId!]: updatedChat } 
-        }));
+        // Optimistically update UI with user message
+        const updatedChat = { ...activeChat, messages: [...activeChat.messages, userMessage] };
+        const updatedState = { ...chatState, chats: { ...chatState.chats, [chatState.activeChatId]: updatedChat }};
+        setChatState(updatedState);
         setIsLoading(true);
     
         try {
-          const history = updatedMessages.slice(0, -1); // Send all messages for context, excluding the last user message
+          const history = updatedChat.messages.slice(0, -1);
           const result = await mawaChatbot({ history, message: input });
           const modelMessage: Message = { role: 'model', content: result.response };
           
@@ -635,14 +632,18 @@ function ChatbotTab() {
 
         } catch (error) {
           console.error('Chatbot error:', error);
+          const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
           toast({
             variant: 'destructive',
             title: 'An error occurred',
             description: 'Could not get a response from the chatbot.',
           });
-          const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
           setChatState(prevState => {
               const currentChat = prevState.chats[prevState.activeChatId!];
+               // Don't add the error message if the last one was the same.
+              if (currentChat.messages[currentChat.messages.length - 1]?.content.startsWith("Sorry")) {
+                return prevState;
+              }
               const finalMessages = [...currentChat.messages, errorMessage];
               const finalChat = { ...currentChat, messages: finalMessages };
               return { 

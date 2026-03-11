@@ -66,8 +66,6 @@ export default function VaultPage() {
                 size: file.size,
                 createdAt: serverTimestamp(),
             };
-            // Note: In a real app, you would upload the file to Cloud Storage here
-            // and store the storage path in Firestore.
             return addDoc(collection(firestore, 'users', user.uid, 'vaultFiles'), newFile);
         });
 
@@ -75,7 +73,7 @@ export default function VaultPage() {
             await Promise.all(uploadPromises);
             toast({
                 title: 'Upload successful',
-                description: `${uploadedFiles.length} file(s) added to your vault.`,
+                description: `${uploadedFiles.length} file(s) metadata added to your vault.`,
             });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
@@ -209,7 +207,7 @@ export default function VaultPage() {
                                                 <DropdownMenuContent align="end">
                                                     <DropdownMenuItem disabled>
                                                         <Download className="mr-2 h-4 w-4" />
-                                                        Download (coming soon)
+                                                        Download (requires setup)
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem className="text-red-500" onClick={() => deleteFile(file.id)}>
                                                         <Trash2 className="mr-2 h-4 w-4" />
@@ -226,7 +224,7 @@ export default function VaultPage() {
                 </CardContent>
                  <CardFooter>
                     <p className="text-xs text-muted-foreground">
-                        Note: This feature stores file metadata only. In a production app, files would be uploaded to a service like Firebase Cloud Storage to enable downloads.
+                        Note: This feature stores file metadata only. In a production app, files would be uploaded to a service like Firebase Cloud Storage to enable downloads. See the Support page for more info.
                     </p>
                 </CardFooter>
             </Card>

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
-import { AreaChart, Lightbulb, TrendingUp } from "lucide-react";
+import { AreaChart, Lightbulb, TrendingUp, Loader2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { 
@@ -10,45 +10,53 @@ import {
     AIAknowledgeGapRecommendInput,
     AIAknowledgeGapRecommendOutput
 } from '@/ai/flows/ai-knowledge-gap-recommend';
-import { Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import Link from 'next/link';
 
-
-const mockData: AIAknowledgeGapRecommendInput = {
-    quizResults: [
-        { topic: 'Calculus I', score: 85 },
-        { topic: 'Linear Algebra', score: 92 },
-        { topic: 'Data Structures', score: 65 },
-        { topic: 'Algorithms', score: 70 },
-        { topic: 'Modern Physics', score: 95 },
-    ],
-    assignmentScores: [
-        { topic: 'Calculus I', score: 90 },
-        { topic: 'Linear Algebra', score: 88 },
-        { topic: 'Data Structures', score: 72 },
-        { topic: 'Algorithms', score: 68 },
-        { topic: 'Modern Physics', score: 91 },
-    ],
-    studyTimePerTopic: [
-        { topic: 'Calculus I', hours: 10 },
-        { topic: 'Linear Algebra', hours: 8 },
-        { topic: 'Data Structures', hours: 5 },
-        { topic: 'Algorithms', hours: 6 },
-        { topic: 'Modern Physics', hours: 12 },
-    ]
+type QuizResult = {
+    topic: string;
+    score: number;
 };
 
 export default function AnalyticsPage() {
+    const { user, isLoading: isUserLoading } = useUser();
+    const firestore = useFirestore();
     const [recommendations, setRecommendations] = useState<AIAknowledgeGapRecommendOutput | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
 
+    const quizResultsQuery = useMemo(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'users', user.uid, 'quizResults'));
+    }, [user, firestore]);
+
+    const { data: quizResults, isLoading: isQuizResultsLoading } = useCollection<QuizResult>(quizResultsQuery);
+
+    const performanceData: AIAknowledgeGapRecommendInput | null = useMemo(() => {
+        if (!quizResults) return null;
+        // This is a simplified mapping. A real app might have separate assignment scores.
+        return {
+            quizResults: quizResults,
+            assignmentScores: quizResults.map(qr => ({...qr, score: Math.max(0, qr.score - 5) })), // Mocking assignment scores based on quiz scores
+        };
+    }, [quizResults]);
+
     const handleAnalysis = async () => {
+        if (!performanceData) {
+            toast({
+                variant: 'destructive',
+                title: 'Not enough data',
+                description: 'Complete some quizzes to get personalized recommendations.',
+            });
+            return;
+        }
         setIsLoading(true);
         setRecommendations(null);
         try {
-            const output = await aiKnowledgeGapRecommend(mockData);
+            const output = await aiKnowledgeGapRecommend(performanceData);
             setRecommendations(output);
         } catch (error) {
             console.error('Error getting recommendations:', error);
@@ -60,6 +68,26 @@ export default function AnalyticsPage() {
         }
         setIsLoading(false);
     };
+    
+    if (isUserLoading) {
+        return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin"/></div>
+    }
+
+    if (!user) {
+        return (
+            <div className="flex h-full w-full items-center justify-center">
+                 <Card className="max-w-md text-center">
+                     <CardHeader>
+                        <CardTitle>Access Your Analytics</CardTitle>
+                     </CardHeader>
+                    <CardContent>
+                        <p>Log in to track your performance and get AI-powered insights.</p>
+                        <Button asChild className="mt-4"><Link href="/login">Log In</Link></Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
 
     return (
         <div className="container mx-auto p-4">
@@ -77,34 +105,31 @@ export default function AnalyticsPage() {
                         <CardTitle className="flex items-center gap-2">
                             <TrendingUp /> Your Performance Data
                         </CardTitle>
-                        <CardDescription>Here's a snapshot of your recent academic performance. This data will be used to generate insights.</CardDescription>
+                        <CardDescription>Here's a snapshot of your recent quiz performance. This data will be used to generate insights.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <h4 className="font-semibold mb-2">Quiz & Assignment Scores</h4>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Topic</TableHead>
-                                    <TableHead>Quiz Score</TableHead>
-                                    <TableHead>Assignment Score</TableHead>
-                                    <TableHead>Study Hours</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {mockData.quizResults.map((quiz, index) => {
-                                    const assignment = mockData.assignmentScores[index];
-                                    const studyTime = mockData.studyTimePerTopic ? mockData.studyTimePerTopic[index] : { hours: 'N/A' };
-                                    return (
-                                        <TableRow key={quiz.topic}>
-                                            <TableCell className="font-medium">{quiz.topic}</TableCell>
-                                            <TableCell>{quiz.score}%</TableCell>
-                                            <TableCell>{assignment.score}%</TableCell>
-                                            <TableCell>{studyTime.hours}</TableCell>
+                        <h4 className="font-semibold mb-2">Quiz Scores</h4>
+                        {isQuizResultsLoading ? <Loader2 className="animate-spin" /> : 
+                        performanceData && performanceData.quizResults.length > 0 ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Topic</TableHead>
+                                        <TableHead>Score</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {performanceData.quizResults.map((result, index) => (
+                                        <TableRow key={index}>
+                                            <TableCell className="font-medium">{result.topic}</TableCell>
+                                            <TableCell>{result.score}%</TableCell>
                                         </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                            <p className="text-muted-foreground text-center py-8">No quiz data yet. Take a quiz to see your results!</p>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -138,7 +163,7 @@ export default function AnalyticsPage() {
                         )}
                     </CardContent>
                     <CardFooter>
-                         <Button onClick={handleAnalysis} disabled={isLoading} className="w-full">
+                         <Button onClick={handleAnalysis} disabled={isLoading || !performanceData || performanceData.quizResults.length === 0} className="w-full">
                             {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...</> : "Analyze My Performance"}
                         </Button>
                     </CardFooter>

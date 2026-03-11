@@ -356,7 +356,11 @@ export default function LibraryPage() {
                 <p className="text-center text-muted-foreground mt-8">No resources found for your query "{queryTerm}".</p>
              )}
              {!isLoading && user && !queryTerm && filteredResources.length === 0 && (
-                <p className="text-center text-muted-foreground mt-8">The library is empty. Contribute a resource to get started!</p>
+                 <CardFooter className="justify-center">
+                    <p className="text-xs text-muted-foreground">
+                       The library is empty. Contribute a resource to get started!
+                    </p>
+                </CardFooter>
              )}
         </div>
     );

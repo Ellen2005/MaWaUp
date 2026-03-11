@@ -2,10 +2,10 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, getDocs, doc, getDoc, or } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, getDocs, doc, getDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, User, MessageSquarePlus } from 'lucide-react';
+import { Loader2, MessageSquarePlus } from 'lucide-react';
 import Link from 'next/link';
 import { ConversationList, Conversation } from './conversation-list';
 import { ChatView } from './chat-view';
@@ -50,24 +50,26 @@ export default function MessagesPage() {
     }
     
     const handleCreateConversation = async (recipientEmail: string) => {
-        if (!user || !firestore) return;
-        if (recipientEmail === user.email) {
+        if (!user || !firestore) {
+            throw new Error("You must be logged in to start a conversation.");
+        };
+        if (recipientEmail.toLowerCase() === user.email?.toLowerCase()) {
             throw new Error("You cannot start a conversation with yourself.");
         }
 
         // Check if a conversation already exists
-        const existingConvo = conversations?.find(c => c.memberEmails.includes(recipientEmail));
+        const existingConvo = conversations?.find(c => c.memberEmails.map(e => e.toLowerCase()).includes(recipientEmail.toLowerCase()));
         if (existingConvo) {
             setSelectedConversation(existingConvo);
             return;
         }
 
-        // Find recipient user
-        const userByEmailRef = doc(firestore, 'usersByEmail', recipientEmail);
+        // Find recipient user via the usersByEmail lookup collection
+        const userByEmailRef = doc(firestore, 'usersByEmail', recipientEmail.toLowerCase());
         const userByEmailSnap = await getDoc(userByEmailRef);
 
         if (!userByEmailSnap.exists()) {
-            throw new Error("User not found");
+            throw new Error("User not found. Please make sure the email is correct.");
         }
         const recipientId = userByEmailSnap.data().uid;
         

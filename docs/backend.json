@@ -395,6 +395,24 @@
         "isRead",
         "type"
       ]
+    },
+    "quizResult": {
+      "title": "Quiz Result",
+      "description": "A record of a user's quiz performance.",
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["topic", "score", "createdAt"]
     }
   },
   "auth": {
@@ -426,6 +444,12 @@
         "$ref": "#/backend/entities/inboxMessage"
       },
       "description": "Stores notifications and invitations for a specific user."
+    },
+     "/users/{userId}/quizResults/{resultId}": {
+      "schema": {
+        "$ref": "#/backend/entities/quizResult"
+      },
+      "description": "Stores quiz results for a specific user."
     },
     "/conversations/{conversationId}": {
       "schema": {

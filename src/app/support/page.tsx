@@ -1,7 +1,7 @@
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LifeBuoy, Mail } from "lucide-react";
+import { LifeBuoy, Mail, File, Cloud } from "lucide-react";
 
 const faqItems = [
     {
@@ -13,16 +13,16 @@ const faqItems = [
         answer: "The MAWA Assistant is an AI-powered tutor. You can use it to get explanations for complex topics, solve problems step-by-step, generate flashcards from your notes, and get summaries of lecture material."
     },
     {
-        question: "Are my files in the Knowledge Vault secure?",
-        answer: "Currently, all files uploaded to the Knowledge Vault are stored locally in your browser. This means they are private to you but will be lost if you clear your browser data. A future update will include secure cloud storage."
+        question: "How do file uploads in the Knowledge Vault & Resource Library work?",
+        answer: "Currently, the application only stores file metadata (like name and size) in the database. For a fully deployed application where users can upload and download files, you would need to set up a service like Firebase Cloud Storage and connect it to the app. This is a manual setup process."
     },
     {
         question: "How do I join a Study Room?",
-        answer: "You can join any public room from the 'Discover Public Rooms' section on the Study Rooms page. To join a private room, you must receive an invitation from a room member."
+        answer: "You can join any public room from the 'Discover Public Rooms' section on the Study Rooms page. To join a private room, you must receive an invitation from the room's administrator via an in-app message."
     },
     {
-        question: "Can I customize the quizzes?",
-        answer: "Yes! The Dynamic Quiz Engine allows you to generate quizzes based on a specific topic, number of questions, difficulty level, and even from your own uploaded study materials."
+        question: "How does the Focus Zone timer work?",
+        answer: "The Focus Zone uses the Pomodoro Technique. When a timer (e.g., a 25-minute work session) ends, an alarm will sound. The app must be open in your browser for the alarm to play. After a work session, it will automatically switch to a short break."
     },
      {
         question: "Is there a mobile app?",

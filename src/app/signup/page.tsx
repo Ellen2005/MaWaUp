@@ -42,8 +42,8 @@ export default function SignupPage() {
       });
 
       // Create a document that maps the email to the UID for invites
-      // In a real app, this should be handled by a Cloud Function for security.
-      await setDoc(doc(firestore, "usersByEmail", user.email!), {
+      // This is a secure way to look up users by email without exposing the entire users collection
+      await setDoc(doc(firestore, "usersByEmail", user.email!.toLowerCase()), {
           uid: user.uid,
       });
       

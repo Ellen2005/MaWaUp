@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart, File } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { useUser, useFirestore } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
 type QuizState = 'config' | 'loading' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
@@ -266,7 +268,11 @@ function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOut
   );
 }
 
-function QuizResults({ quiz, answers, duration, timeTaken, onRestart }: { quiz: DynamicQuizGenerateOutput, answers: AnswerSelection, duration?: number, timeTaken: number, onRestart: () => void }) {
+function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: { quiz: DynamicQuizGenerateOutput, answers: AnswerSelection, duration?: number, timeTaken: number, config: QuizConfigData, onRestart: () => void }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  
   const answerableQuestions = quiz.filter(q => q.type === 'multiple-choice' || q.type === 'fill-in-the-blank' || q.type === 'short-answer');
   
   const score = answerableQuestions.reduce((acc, question, index) => {
@@ -278,6 +284,25 @@ function QuizResults({ quiz, answers, duration, timeTaken, onRestart }: { quiz: 
 
   const percentage = answerableQuestions.length > 0 ? Math.round((score / answerableQuestions.length) * 100) : 0;
   const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+  useEffect(() => {
+    if (user && firestore && answerableQuestions.length > 0) {
+      const saveResult = async () => {
+        try {
+          await addDoc(collection(firestore, 'users', user.uid, 'quizResults'), {
+            topic: config.topic || 'Custom Quiz',
+            score: percentage,
+            createdAt: serverTimestamp(),
+          });
+        } catch (error) {
+          console.error("Failed to save quiz result:", error);
+          toast({ variant: 'destructive', title: 'Could not save quiz result' });
+        }
+      };
+      saveResult();
+    }
+  }, [user, firestore, percentage, config.topic, answerableQuestions.length, toast]);
+
 
   return (
     <Card className="w-full max-w-4xl">
@@ -376,8 +401,8 @@ export default function QuizzesPage() {
     <div className="flex flex-col items-center justify-center p-4 min-h-[calc(100vh-10rem)]">
       {quizState === 'config' && <QuizConfig onQuizStart={handleQuizStart} />}
       {quizState === 'loading' && <Loader2 className="h-12 w-12 animate-spin text-primary" />}
-      {quizState === 'taking' && quizData && <QuizTaker quiz={quizData} duration={quizConfig?.duration} onQuizEnd={handleQuizEnd} />}
-      {quizState === 'results' && quizData && <QuizResults quiz={quizData} answers={userAnswers} duration={quizConfig?.duration} timeTaken={timeTaken} onRestart={handleRestart} />}
+      {quizState === 'taking' && quizData && quizConfig && <QuizTaker quiz={quizData} duration={quizConfig?.duration} onQuizEnd={handleQuizEnd} />}
+      {quizState === 'results' && quizData && quizConfig && <QuizResults quiz={quizData} answers={userAnswers} duration={quizConfig?.duration} timeTaken={timeTaken} config={quizConfig} onRestart={handleRestart} />}
     </div>
   );
 }
