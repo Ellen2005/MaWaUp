@@ -130,6 +130,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "likes": {
+          "type": "number",
+          "description": "The number of likes the resource has received."
         }
       },
       "required": [
@@ -140,8 +144,30 @@
         "difficulty",
         "authorId",
         "authorName",
-        "createdAt"
+        "createdAt",
+        "likes"
       ]
+    },
+    "comment": {
+        "title": "Comment",
+        "description": "A comment on a resource.",
+        "type": "object",
+        "properties": {
+            "authorId": {
+                "type": "string"
+            },
+            "authorName": {
+                "type": "string"
+            },
+            "text": {
+                "type": "string"
+            },
+            "createdAt": {
+                "type": "string",
+                "format": "date-time"
+            }
+        },
+        "required": ["authorId", "authorName", "text", "createdAt"]
     }
   },
   "auth": {
@@ -173,6 +199,12 @@
         "$ref": "#/backend/entities/resource"
       },
       "description": "Stores community-contributed educational resources."
+    },
+    "/resources/{resourceId}/comments/{commentId}": {
+        "schema": {
+            "$ref": "#/backend/entities/comment"
+        },
+        "description": "Stores comments for a specific resource."
     }
   }
 }

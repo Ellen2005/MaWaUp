@@ -15,7 +15,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Textarea } from '@/components/ui/textarea';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, Timestamp, doc, updateDoc, increment } from 'firebase/firestore';
 
 const resourceIcons: { [key: string]: React.ReactNode } = {
     Book: <Book className="h-5 w-5" />,
@@ -40,29 +40,48 @@ type FirestoreResource = {
     authorId: string;
     authorName: string;
     createdAt: Timestamp;
-    // For user-contributed files, we'll store the data URL for simplicity
+    likes: number;
     fileDataUrl?: string; 
     fileName?: string;
 };
 
 type Comment = {
-    id: number;
-    user: string;
+    id: string;
+    authorName: string;
     text: string;
-    avatar: string;
+    createdAt: Timestamp;
 };
 
-function CommentDialog({ isOpen, onOpenChange, resource, comments, onAddComment }: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void; resource: FirestoreResource | null; comments: Comment[]; onAddComment: (comment: string) => void; }) {
+function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void; resource: FirestoreResource | null; user: any; }) {
     const [newComment, setNewComment] = useState('');
+    const firestore = useFirestore();
 
-    if (!resource) return null;
+    const commentsQuery = useMemo(() => {
+        if (!firestore || !resource) return null;
+        return query(collection(firestore, 'resources', resource.id, 'comments'), orderBy('createdAt', 'asc'));
+    }, [firestore, resource]);
 
-    const handleCommentSubmit = () => {
-        if (newComment.trim()) {
-            onAddComment(newComment);
+    const { data: comments, isLoading } = useCollection<Comment>(commentsQuery);
+
+    const handleCommentSubmit = async () => {
+        if (!newComment.trim() || !user || !firestore || !resource) return;
+        
+        const commentData = {
+            authorId: user.uid,
+            authorName: user.displayName || 'Anonymous',
+            text: newComment,
+            createdAt: serverTimestamp(),
+        };
+
+        try {
+            await addDoc(collection(firestore, 'resources', resource.id, 'comments'), commentData);
             setNewComment('');
+        } catch (error: any) {
+            console.error("Error adding comment: ", error);
         }
     };
+
+    if (!resource) return null;
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -72,20 +91,23 @@ function CommentDialog({ isOpen, onOpenChange, resource, comments, onAddComment 
                     <DialogDescription>Read what the community is saying and share your thoughts.</DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="h-72 my-4 pr-6">
-                    <div className="space-y-4">
-                        {comments.map(comment => (
-                            <div key={comment.id} className="flex items-start gap-3">
-                                <Avatar>
-                                    <AvatarFallback>{comment.user.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                    <p className="font-semibold">{comment.user}</p>
-                                    <p className="text-sm text-muted-foreground">{comment.text}</p>
+                    {isLoading ? <Loader2 className="animate-spin" /> : (
+                        <div className="space-y-4">
+                            {comments && comments.map(comment => (
+                                <div key={comment.id} className="flex items-start gap-3">
+                                    <Avatar>
+                                        <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <p className="font-semibold">{comment.authorName}</p>
+                                        <p className="text-sm text-muted-foreground">{comment.text}</p>
+                                        <p className="text-xs text-muted-foreground mt-1">{comment.createdAt?.toDate().toLocaleTimeString()}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                        {comments.length === 0 && <p className="text-muted-foreground text-center py-8">No comments yet. Be the first to share your thoughts!</p>}
-                    </div>
+                            ))}
+                            {(!comments || comments.length === 0) && <p className="text-muted-foreground text-center py-8">No comments yet. Be the first to share your thoughts!</p>}
+                        </div>
+                    )}
                 </ScrollArea>
                 <div className="flex items-start space-x-4">
                     <Textarea placeholder="Write a comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
@@ -105,8 +127,8 @@ export default function LibraryPage() {
     const [isAiSearching, setIsAiSearching] = useState(false);
     const [isContributeOpen, setIsContributeOpen] = useState(false);
     
-    const [interactions, setInteractions] = useState<{[key: string]: { likes: number; comments: Comment[] }}>({});
     const [commentingResource, setCommentingResource] = useState<FirestoreResource | null>(null);
+    const [commentCounts, setCommentCounts] = useState<{[key: string]: number}>({});
     
     const { toast } = useToast();
 
@@ -117,21 +139,12 @@ export default function LibraryPage() {
 
     const { data: firestoreResources, isLoading: resourcesLoading } = useCollection<FirestoreResource>(resourcesQuery);
 
-    useEffect(() => {
-        if (firestoreResources) {
-            const initialInteractions: {[key: string]: { likes: number; comments: Comment[] }} = {};
-            firestoreResources.forEach(resource => {
-                initialInteractions[resource.id] = { likes: Math.floor(Math.random() * 50), comments: [] };
-            });
-            setInteractions(initialInteractions);
-        }
-    }, [firestoreResources]);
-
     const allResources = useMemo(() => {
         const aiResources = (aiResults?.resources || []).map((res, index) => ({
             ...res,
             id: `ai-${index}`,
             authorName: 'MAWA AI',
+            likes: 0
         } as FirestoreResource));
         return [...(firestoreResources || []), ...aiResources];
     }, [firestoreResources, aiResults]);
@@ -185,6 +198,7 @@ export default function LibraryPage() {
                 authorId: user.uid,
                 authorName: user.displayName || 'Anonymous',
                 createdAt: serverTimestamp(),
+                likes: 0,
                 fileDataUrl,
                 fileName: newResource.file?.name
             });
@@ -206,26 +220,19 @@ export default function LibraryPage() {
         document.body.removeChild(a);
     };
 
-    const handleLike = (resourceId: string) => {
-        setInteractions(prev => ({
-            ...prev,
-            [resourceId]: {
-                likes: (prev[resourceId]?.likes || 0) + 1,
-                comments: prev[resourceId]?.comments || [],
-            }
-        }));
-    };
-
-    const handleAddComment = (resourceId: string, commentText: string) => {
-        const newComment: Comment = { id: Date.now(), user: 'You', text: commentText, avatar: 'Y' };
-        setInteractions(prev => ({
-            ...prev,
-            [resourceId]: {
-                likes: prev[resourceId]?.likes || 0,
-                comments: [...(prev[resourceId]?.comments || []), newComment],
-            }
-        }));
-        toast({ title: 'Comment posted!', description: 'Note: comments are not yet persistent.'})
+    const handleLike = async (resourceId: string) => {
+        if (!user || !firestore) {
+            toast({ variant: 'destructive', title: 'Please log in to like resources.'});
+            return;
+        }
+        const resourceRef = doc(firestore, 'resources', resourceId);
+        try {
+            await updateDoc(resourceRef, {
+                likes: increment(1)
+            });
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Failed to like', description: error.message });
+        }
     };
     
     const handleShare = (resource: FirestoreResource) => {
@@ -243,8 +250,7 @@ export default function LibraryPage() {
                 isOpen={!!commentingResource}
                 onOpenChange={() => setCommentingResource(null)}
                 resource={commentingResource}
-                comments={commentingResource ? interactions[commentingResource.id]?.comments || [] : []}
-                onAddComment={(text) => handleAddComment(commentingResource!.id, text)}
+                user={user}
             />
             <div className="text-center mb-8">
                 <Library className="h-16 w-16 text-primary mx-auto mb-4" />
@@ -314,10 +320,10 @@ export default function LibraryPage() {
                             <CardFooter className="flex justify-between items-center">
                                 <div className="flex gap-1 items-center">
                                     <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)}>
-                                        <ThumbsUp className="mr-2 h-4 w-4" /> {interactions[resource.id]?.likes || 0}
+                                        <ThumbsUp className="mr-2 h-4 w-4" /> {resource.likes || 0}
                                     </Button>
                                     <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)}>
-                                        <MessageCircle className="mr-2 h-4 w-4" /> {interactions[resource.id]?.comments?.length || 0}
+                                        <MessageCircle className="mr-2 h-4 w-4" /> {commentCounts[resource.id] || 0}
                                     </Button>
                                     <Button variant="ghost" size="sm" onClick={() => handleShare(resource)}>
                                         <Share2 className="mr-2 h-4 w-4" /> Share
