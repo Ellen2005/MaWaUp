@@ -51,6 +51,9 @@ export default function MessagesPage() {
     
     const handleCreateConversation = async (recipientEmail: string) => {
         if (!user || !firestore) return;
+        if (recipientEmail === user.email) {
+            throw new Error("You cannot start a conversation with yourself.");
+        }
 
         // Check if a conversation already exists
         const existingConvo = conversations?.find(c => c.memberEmails.includes(recipientEmail));
@@ -69,8 +72,12 @@ export default function MessagesPage() {
         const recipient = userByEmailSnap.docs[0];
         const recipientId = recipient.data().uid;
         
-        const recipientQuery = query(collection(firestore, 'users'), where('__name__', '==', recipientId));
-        const recipientSnap = await getDocs(recipientQuery);
+        const recipientDocRef = doc(firestore, 'users', recipientId);
+        const recipientSnap = await getDocs(query(collection(firestore, 'users'), where('__name__', '==', recipientId)));
+
+        if (recipientSnap.empty) {
+             throw new Error("Could not find recipient's user profile.");
+        }
         const recipientData = recipientSnap.docs[0].data();
 
         // Create new conversation
@@ -84,8 +91,6 @@ export default function MessagesPage() {
         });
 
         // The useCollection hook will automatically pick up the new conversation
-        // We can manually set it to selected here, but it requires some transformation
-        // It's easier to let the hook update and maybe select it in an effect
     };
 
 

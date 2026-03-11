@@ -7,10 +7,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Allow logged-in users to read public user data, but only allow users to edit their own.
     match /users/{userId} {
       allow read: if isLoggedIn();
       allow write: if isLoggedIn() && request.auth.uid == userId;
 
+      // Rules for user subcollections
       match /events/{eventId} {
         allow read, write: if isLoggedIn() && request.auth.uid == userId;
       }
@@ -24,6 +26,12 @@ service cloud.firestore {
       }
     }
 
+    // Allow logged-in users to look up other users by email to start conversations
+    match /usersByEmail/{email} {
+        allow read: if isLoggedIn();
+    }
+
+    // Secure conversations so only members can access them
     match /conversations/{conversationId} {
       function isMember() {
         return isLoggedIn() && request.auth.uid in resource.data.members;
@@ -37,6 +45,7 @@ service cloud.firestore {
       }
     }
 
+    // Secure community resources
     match /resources/{resourceId} {
       allow read: if isLoggedIn();
       allow create: if isLoggedIn();
@@ -49,8 +58,11 @@ service cloud.firestore {
       }
     }
 
+    // Secure study rooms
     match /studyRooms/{roomId} {
-      function isAdmin() { return isLoggedIn() && resource.data.adminId == request.auth.uid; }
+      function isAdmin() { 
+        return isLoggedIn() && resource.data.adminId == request.auth.uid; 
+      }
       
       allow read: if isLoggedIn() && (resource.data.isPublic == true || request.auth.uid in resource.data.members);
       allow create: if isLoggedIn() && request.resource.data.adminId == request.auth.uid;
@@ -59,14 +71,10 @@ service cloud.firestore {
       allow update: if isLoggedIn() && (isAdmin() || (resource.data.isPublic == true && request.resource.data.members == resource.data.members.concat([request.auth.uid])));
       allow delete: if isAdmin();
 
+      // Only room members can read or write chat messages
       match /messages/{messageId} {
         allow read, create: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
       }
-    }
-
-    match /usersByEmail/{email} {
-        allow read: if isLoggedIn();
-        allow create: if isLoggedIn();
     }
   }
 }
