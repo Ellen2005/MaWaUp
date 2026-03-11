@@ -53,23 +53,25 @@ export default function MessagesPage() {
         if (!user || !firestore) {
             throw new Error("You must be logged in to start a conversation.");
         };
-        if (recipientEmail.toLowerCase() === user.email?.toLowerCase()) {
+        const formattedEmail = recipientEmail.toLowerCase().trim();
+        if (formattedEmail === user.email?.toLowerCase()) {
             throw new Error("You cannot start a conversation with yourself.");
         }
 
         // Check if a conversation already exists
-        const existingConvo = conversations?.find(c => c.memberEmails.map(e => e.toLowerCase()).includes(recipientEmail.toLowerCase()));
+        const existingConvo = conversations?.find(c => c.memberEmails.map(e => e.toLowerCase()).includes(formattedEmail));
         if (existingConvo) {
             setSelectedConversation(existingConvo);
+            setIsCreateOpen(false);
             return;
         }
 
         // Find recipient user via the usersByEmail lookup collection
-        const userByEmailRef = doc(firestore, 'usersByEmail', recipientEmail.toLowerCase());
+        const userByEmailRef = doc(firestore, 'usersByEmail', formattedEmail);
         const userByEmailSnap = await getDoc(userByEmailRef);
 
         if (!userByEmailSnap.exists()) {
-            throw new Error("User not found. Please make sure the email is correct.");
+            throw new Error("User not found. Please make sure the email is correct and the user is registered.");
         }
         const recipientId = userByEmailSnap.data().uid;
         

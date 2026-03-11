@@ -606,53 +606,39 @@ function ChatbotTab() {
 
     const handleSendMessage = async (input: string) => {
         if (!input.trim() || !activeChat || !chatState.activeChatId) return;
-    
+
         const userMessage: Message = { role: 'user', content: input };
+        const messagesWithUser = [...activeChat.messages, userMessage];
         
-        // Optimistically update UI with user message
-        const updatedChat = { ...activeChat, messages: [...activeChat.messages, userMessage] };
-        const updatedState = { ...chatState, chats: { ...chatState.chats, [chatState.activeChatId]: updatedChat }};
-        setChatState(updatedState);
+        // Optimistically update UI
+        const updatedChatForUI = { ...activeChat, messages: messagesWithUser };
+        setChatState({ ...chatState, chats: { ...chatState.chats, [chatState.activeChatId]: updatedChatForUI }});
         setIsLoading(true);
-    
+
         try {
-          const history = updatedChat.messages.slice(0, -1);
-          const result = await mawaChatbot({ history, message: input });
-          const modelMessage: Message = { role: 'model', content: result.response };
-          
-          setChatState(prevState => {
-              const currentChat = prevState.chats[prevState.activeChatId!];
-              const finalMessages = [...currentChat.messages, modelMessage];
-              const finalChat = { ...currentChat, messages: finalMessages };
-              return { 
-                  ...prevState, 
-                  chats: { ...prevState.chats, [prevState.activeChatId!]: finalChat } 
-              };
-          });
+            const historyForAI = activeChat.messages; // History before adding the new user message
+            const result = await mawaChatbot({ history: historyForAI, message: input });
+            const modelMessage: Message = { role: 'model', content: result.response };
+            
+            const messagesWithModel = [...messagesWithUser, modelMessage];
+            const finalChat = { ...activeChat, messages: messagesWithModel };
+
+            setChatState(prev => ({ ...prev, chats: { ...prev.chats, [chatState.activeChatId!]: finalChat }}));
 
         } catch (error) {
-          console.error('Chatbot error:', error);
-          const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
-          toast({
-            variant: 'destructive',
-            title: 'An error occurred',
-            description: 'Could not get a response from the chatbot.',
-          });
-          setChatState(prevState => {
-              const currentChat = prevState.chats[prevState.activeChatId!];
-               // Don't add the error message if the last one was the same.
-              if (currentChat.messages[currentChat.messages.length - 1]?.content.startsWith("Sorry")) {
-                return prevState;
-              }
-              const finalMessages = [...currentChat.messages, errorMessage];
-              const finalChat = { ...currentChat, messages: finalMessages };
-              return { 
-                  ...prevState, 
-                  chats: { ...prevState.chats, [prevState.activeChatId!]: finalChat }
-              };
-          });
+            console.error('Chatbot error:', error);
+            const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
+            toast({
+                variant: 'destructive',
+                title: 'An error occurred',
+                description: 'Could not get a response from the chatbot.',
+            });
+
+            const messagesWithError = [...messagesWithUser, errorMessage];
+            const finalChatWithError = { ...activeChat, messages: messagesWithError };
+            setChatState(prev => ({ ...prev, chats: { ...prev.chats, [chatState.activeChatId!]: finalChatWithError }}));
         } finally {
-          setIsLoading(false);
+            setIsLoading(false);
         }
     };
 

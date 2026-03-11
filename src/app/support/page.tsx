@@ -1,7 +1,7 @@
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LifeBuoy, Mail, File, Cloud } from "lucide-react";
+import { LifeBuoy, Mail, File, Cloud, Users } from "lucide-react";
 
 const faqItems = [
     {
@@ -13,16 +13,28 @@ const faqItems = [
         answer: "The MAWA Assistant is an AI-powered tutor. You can use it to get explanations for complex topics, solve problems step-by-step, generate flashcards from your notes, and get summaries of lecture material."
     },
     {
+        question: "How do I message another user?",
+        answer: "Navigate to the Messages page from the sidebar. Click 'New Message', enter the registered email address of the user you wish to contact, and start the conversation. The user must have a MaWaUp account."
+    },
+    {
+        question: "Why do I get a 'User not found' error when trying to start a conversation?",
+        answer: "This error occurs if the email address you entered does not belong to a registered user. Please double-check the spelling and ensure the person has a MaWaUp account."
+    },
+    {
         question: "How do file uploads in the Knowledge Vault & Resource Library work?",
-        answer: "Currently, the application only stores file metadata (like name and size) in the database. For a fully deployed application where users can upload and download files, you would need to set up a service like Firebase Cloud Storage and connect it to the app. This is a manual setup process."
+        answer: "This is a great question. For security and simplicity in this prototype, the app only saves file *metadata* (like the name and size) to the database, not the actual file content. To enable full uploads and downloads in a real-world application, a developer would need to manually set up and connect a cloud storage service like Firebase Cloud Storage. This involves writing additional backend code to handle the file data itself."
     },
     {
         question: "How do I join a Study Room?",
-        answer: "You can join any public room from the 'Discover Public Rooms' section on the Study Rooms page. To join a private room, you must receive an invitation from the room's administrator via an in-app message."
+        answer: "You can join any 'Public' room from the 'Discover Public Rooms' section on the Study Rooms page. To join a 'Private' room, you must receive an invitation from the room's administrator via an in-app message in your Messages inbox."
+    },
+     {
+        question: "Are the Whiteboard and Notes in Study Rooms collaborative?",
+        answer: "In this version of the app, the Whiteboard and Notes features are functional but not collaborative in real-time. They serve as personal scratchpads within the study room. Building real-time, multi-user collaboration for these features requires a complex backend setup beyond the scope of this prototype."
     },
     {
         question: "How does the Focus Zone timer work?",
-        answer: "The Focus Zone uses the Pomodoro Technique. When a timer (e.g., a 25-minute work session) ends, an alarm will sound. The app must be open in your browser for the alarm to play. After a work session, it will automatically switch to a short break."
+        answer: "The Focus Zone uses the Pomodoro Technique. When a timer (e.g., a 25-minute work session) ends, a simple alarm will sound. The app must be open in your browser for the alarm to play. After a work session, it will automatically switch to a short break."
     },
      {
         question: "Is there a mobile app?",
