@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { mawaAssistantDebate } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -170,10 +170,20 @@ export default function StudyRoomPage() {
 
     const roomRef = useMemo(() => {
         if (!firestore || !roomId) return null;
-        return doc(firestore, 'studyRooms', roomId) as doc<StudyRoom>;
+        return doc(firestore, 'studyRooms', roomId);
     }, [firestore, roomId]);
 
-    const { data: room, isLoading: isRoomLoading } = useDoc<StudyRoom>(roomRef);
+    const { data: room, isLoading: isRoomLoading } = useDoc<StudyRoom>(roomRef as any);
+
+    const messagesQuery = useMemo(() => {
+        // Only create the query if the user is a member of the room
+        if (!firestore || !roomId || !user || !room || !room.members.includes(user.uid)) {
+            return null;
+        }
+        return query(collection(firestore, 'studyRooms', roomId, 'messages'), orderBy('createdAt', 'asc'));
+    }, [firestore, roomId, user, room]);
+
+    const { data: messages, isLoading: isMessagesLoading } = useCollection<ChatMessage>(messagesQuery);
 
     useEffect(() => {
         if (room && firestore) {
@@ -189,13 +199,6 @@ export default function StudyRoomPage() {
         }
     }, [room, firestore]);
 
-    const messagesQuery = useMemo(() => {
-        if (!firestore || !roomId) return null;
-        return query(collection(firestore, 'studyRooms', roomId, 'messages'), orderBy('createdAt', 'asc'));
-    }, [firestore, roomId]);
-
-    const { data: messages, isLoading: isMessagesLoading } = useCollection<ChatMessage>(messagesQuery);
-    
      useEffect(() => {
         if (chatScrollAreaRef.current) {
             chatScrollAreaRef.current.scrollTo({ top: chatScrollAreaRef.current.scrollHeight, behavior: 'smooth' });
@@ -383,7 +386,7 @@ export default function StudyRoomPage() {
                                 </CardHeader>
                                 <CardContent className="h-full flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-900/40">
                                     <p className="text-muted-foreground">Whiteboard is in view-only mode.</p>
-                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
+                                    <Button variant="outline" className="mt-4" disabled>Real-time collaboration coming soon</Button>
                                 </CardContent>
                             </Card>
                         </TabsContent>
@@ -449,13 +452,14 @@ export default function StudyRoomPage() {
                         <CardContent className="flex-1 overflow-hidden p-0">
                              <ScrollArea className="h-full p-6" ref={chatScrollAreaRef}>
                                 <div className="space-y-4">
-                                    {isMessagesLoading ? <Loader2 className="mx-auto animate-spin"/> :
+                                    {isMessagesLoading ? <div className="flex justify-center"><Loader2 className="mx-auto animate-spin"/></div> :
                                      messages && messages.map((chat) => (
                                         <div key={chat.id} className={`flex flex-col ${chat.authorId === user.uid ? 'items-end' : 'items-start'}`}>
                                             <span className="text-xs text-muted-foreground">{chat.authorName}</span>
                                             <div className={`p-2 rounded-lg max-w-[80%] ${chat.authorId === user.uid ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{chat.text}</div>
                                         </div>
                                     ))}
+                                    {messages?.length === 0 && !isMessagesLoading && <p className="text-center text-sm text-muted-foreground">Be the first to say something!</p>}
                                 </div>
                             </ScrollArea>
                         </CardContent>

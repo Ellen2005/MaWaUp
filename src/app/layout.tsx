@@ -6,6 +6,7 @@ import { SidebarNav } from '@/components/layout/sidebar-nav';
 import { Header } from '@/components/layout/header';
 import { ThemeProvider } from '@/components/theme-provider';
 import { FirebaseClientProvider } from '@/firebase';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export const metadata: Metadata = {
   title: 'MaWaUp - Master Your Way Up',
@@ -37,10 +38,14 @@ export default function RootLayout({
                     <SidebarNav />
                 </Sidebar>
                 <SidebarInset>
+                  <div className="flex flex-col h-screen">
                     <Header />
-                    <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
+                    <ScrollArea className="flex-1">
+                      <main className="p-4 lg:p-6">
                         {children}
-                    </div>
+                      </main>
+                    </ScrollArea>
+                  </div>
                 </SidebarInset>
             </SidebarProvider>
           </FirebaseClientProvider>
