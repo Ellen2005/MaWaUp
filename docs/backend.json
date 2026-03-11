@@ -79,6 +79,69 @@
         "size",
         "createdAt"
       ]
+    },
+    "resource": {
+      "title": "Resource",
+      "description": "A resource in the community library.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the resource."
+        },
+        "description": {
+          "type": "string",
+          "description": "A short description of the resource."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Document",
+            "Video Lecture",
+            "Course Link",
+            "Blog"
+          ]
+        },
+        "link": {
+          "type": "string",
+          "format": "uri",
+          "description": "A URL to the resource, if applicable."
+        },
+        "subject": {
+          "type": "string"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Beginner",
+            "Intermediate",
+            "Advanced",
+            "All"
+          ]
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The UID of the user who contributed the resource."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "The name of the user who contributed the resource."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "type",
+        "subject",
+        "difficulty",
+        "authorId",
+        "authorName",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -104,6 +167,12 @@
         "$ref": "#/backend/entities/vaultFile"
       },
       "description": "Stores metadata for files in the user's knowledge vault."
+    },
+    "/resources/{resourceId}": {
+      "schema": {
+        "$ref": "#/backend/entities/resource"
+      },
+      "description": "Stores community-contributed educational resources."
     }
   }
 }
