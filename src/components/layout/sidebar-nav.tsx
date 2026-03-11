@@ -1,7 +1,7 @@
 "use client";
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   SidebarHeader,
   SidebarMenu,
@@ -26,6 +26,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { useAuth, useUser } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -42,6 +45,20 @@ const navItems = [
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const { user } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    if (!auth) return;
+    await signOut(auth);
+    toast({
+      title: "Logged Out",
+    });
+    router.push('/login');
+  };
+
 
   return (
     <>
@@ -71,25 +88,27 @@ export function SidebarNav() {
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className="p-2">
-        <Separator className="my-2" />
-        <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
-                <Link href="/settings">
-                    <Settings />
-                    <span>Settings</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Log Out">
-                    <LogOut />
-                    <span>Log Out</span>
+      {user && (
+        <SidebarFooter className="p-2">
+          <Separator className="my-2" />
+          <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Settings" isActive={pathname === '/settings'}>
+                  <Link href="/settings">
+                      <Settings />
+                      <span>Settings</span>
+                  </Link>
                 </SidebarMenuButton>
-            </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                  <SidebarMenuButton tooltip="Log Out" onClick={handleLogout}>
+                      <LogOut />
+                      <span>Log Out</span>
+                  </SidebarMenuButton>
+              </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      )}
     </>
   );
 }

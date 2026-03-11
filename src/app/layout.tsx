@@ -5,6 +5,7 @@ import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar'
 import { SidebarNav } from '@/components/layout/sidebar-nav';
 import { Header } from '@/components/layout/header';
 import { ThemeProvider } from '@/components/theme-provider';
+import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
   title: 'MaWaUp - Master Your Way Up',
@@ -30,17 +31,19 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <SidebarProvider>
-              <Sidebar>
-                  <SidebarNav />
-              </Sidebar>
-              <SidebarInset>
-                  <Header />
-                  <main className="p-4 lg:p-6">
-                      {children}
-                  </main>
-              </SidebarInset>
-          </SidebarProvider>
+          <FirebaseClientProvider>
+            <SidebarProvider>
+                <Sidebar>
+                    <SidebarNav />
+                </Sidebar>
+                <SidebarInset>
+                    <Header />
+                    <main className="p-4 lg:p-6">
+                        {children}
+                    </main>
+                </SidebarInset>
+            </SidebarProvider>
+          </FirebaseClientProvider>
           <Toaster />
         </ThemeProvider>
       </body>

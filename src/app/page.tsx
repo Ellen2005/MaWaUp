@@ -1,17 +1,29 @@
+'use client'; // <-- Add 'use client'
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, BrainCircuit, CalendarDays, Sparkles } from "lucide-react";
+import { ArrowRight, BrainCircuit, CalendarDays, Sparkles, Loader2 } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
+import { useUser } from "@/firebase";
 
 export default function Dashboard() {
+  const { user, isLoading } = useUser();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-[calc(100vh-10rem)] w-full items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <Card className="bg-primary text-primary-foreground border-none shadow-lg overflow-hidden">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-3xl font-bold">Welcome back, Student!</CardTitle>
+              <CardTitle className="text-3xl font-bold">Welcome back, {user ? user.displayName : 'Student'}!</CardTitle>
               <CardDescription className="text-primary-foreground/80 mt-2">Ready to master your way up? Here's what you can do today.</CardDescription>
             </div>
             <div className="hidden sm:block opacity-80">
@@ -78,6 +90,19 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+       {!user && (
+        <Card>
+            <CardHeader>
+                <CardTitle>Get Started with MaWaUp</CardTitle>
+                <CardDescription>Create an account or log in to access all features.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex gap-4">
+                <Button asChild><Link href="/login">Login</Link></Button>
+                <Button asChild variant="secondary"><Link href="/signup">Sign Up</Link></Button>
+            </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

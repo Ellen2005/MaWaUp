@@ -1,38 +1,89 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
-import { Settings, User, Bell, Palette } from "lucide-react";
+import { Settings, User, Bell, Palette, Loader2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
+import { useUser, useFirestore, useAuth } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
 
 export default function SettingsPage() {
-    const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar');
     const { toast } = useToast();
     const { theme, setTheme } = useTheme();
+    const { user, isLoading: isUserLoading } = useUser();
+    const router = useRouter();
+    const firestore = useFirestore();
+    const auth = useAuth();
     
-    const [name, setName] = useState('Student Name');
+    const [name, setName] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
     const [notifications, setNotifications] = useState({
         email: true,
         reminders: true,
     });
 
-    const handleSaveChanges = () => {
-        toast({
-            title: 'Settings Saved',
-            description: 'Your changes have been saved successfully.',
-        });
+    useEffect(() => {
+        if (user) {
+            setName(user.displayName || '');
+        }
+    }, [user]);
+
+    // Redirect if not logged in
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/login');
+        }
+    }, [isUserLoading, user, router]);
+
+    const handleSaveChanges = async () => {
+        if (!user || !firestore || !auth?.currentUser) {
+            toast({ variant: 'destructive', title: 'You must be logged in to save settings.'});
+            return;
+        }
+        setIsSaving(true);
+        try {
+            // Update firestore document
+            if (name !== user.displayName) {
+                const userDocRef = doc(firestore, 'users', user.uid);
+                await updateDoc(userDocRef, { name });
+
+                // Update auth profile
+                await updateProfile(auth.currentUser, { displayName: name });
+            }
+
+            toast({
+                title: 'Settings Saved',
+                description: 'Your changes have been saved successfully.',
+            });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error saving settings',
+                description: error.message,
+            });
+        }
+        setIsSaving(false);
     };
 
     const handleNotificationChange = (id: keyof typeof notifications, checked: boolean) => {
         setNotifications(prev => ({ ...prev, [id]: checked }));
     };
+
+    if (isUserLoading || !user) {
+        return (
+            <div className="flex justify-center items-center h-full min-h-[calc(100vh-10rem)]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        )
+    }
 
     return (
     <div className="container mx-auto p-4 max-w-4xl">
@@ -48,23 +99,23 @@ export default function SettingsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><User /> Profile</CardTitle>
-                    <CardDescription>Update your personal information and profile picture.</CardDescription>
+                    <CardDescription>Update your personal information.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="flex items-center gap-6">
                         <Avatar className="h-20 w-20">
-                            <AvatarImage src={userAvatar?.imageUrl} data-ai-hint={userAvatar?.imageHint} />
-                            <AvatarFallback>SN</AvatarFallback>
+                            <AvatarImage src={user.photoURL || undefined} />
+                            <AvatarFallback>{name.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
                         </Avatar>
                     </div>
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="fullName">Full Name</Label>
-                            <Input id="fullName" value={name} onChange={e => setName(e.target.value)} />
+                            <Input id="fullName" value={name} onChange={e => setName(e.target.value)} disabled={isSaving}/>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="email">Email Address</Label>
-                            <Input id="email" type="email" defaultValue="student@example.com" readOnly />
+                            <Input id="email" type="email" value={user.email || ''} readOnly />
                         </div>
                     </div>
                 </CardContent>
@@ -117,7 +168,9 @@ export default function SettingsPage() {
             </Card>
 
             <div className="flex justify-end">
-                <Button onClick={handleSaveChanges}>Save Changes</Button>
+                <Button onClick={handleSaveChanges} disabled={isSaving}>
+                    {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Saving...</> : 'Save Changes'}
+                </Button>
             </div>
         </div>
     </div>
