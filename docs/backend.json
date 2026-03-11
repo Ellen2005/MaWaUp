@@ -19,6 +19,36 @@
         "name",
         "email"
       ]
+    },
+    "event": {
+      "title": "Event",
+      "description": "An event in the user's planner.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the event."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date of the event."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "assignment",
+            "exam",
+            "study"
+          ],
+          "description": "The type of event."
+        }
+      },
+      "required": [
+        "title",
+        "date",
+        "type"
+      ]
     }
   },
   "auth": {
@@ -32,6 +62,12 @@
         "$ref": "#/backend/entities/user"
       },
       "description": "Stores user profile information."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": {
+        "$ref": "#/backend/entities/event"
+      },
+      "description": "Stores events for a specific user."
     }
   }
 }
