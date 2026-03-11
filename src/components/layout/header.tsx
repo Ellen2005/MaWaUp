@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { LifeBuoy, LogOut, Settings, User, LogInIcon } from 'lucide-react';
+import { LifeBuoy, LogOut, Settings, User, LogInIcon, MessageSquare } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -28,7 +28,7 @@ const pageTitles: { [key: string]: string } = {
   '/library': 'Resource Library',
   '/analytics': 'Progress Analytics',
   '/settings': 'Settings',
-  '/inbox': 'Inbox',
+  '/messages': 'Messages',
   '/focus': 'Focus Zone',
   '/support': 'Support & FAQ'
 };
@@ -39,8 +39,13 @@ export function Header() {
     const router = useRouter();
     const { toast } = useToast();
     const { user, isLoading } = useUser();
+    
+    // Find the title for the current page, supporting dynamic routes
+    const title = Object.keys(pageTitles).find(key => pathname.startsWith(key) && key !== '/') || pathname;
+    const pageTitle = pageTitles[title] || 'MaWaUp';
+
+
     const auth = useAuth();
-    const title = pageTitles[pathname] || 'MaWaUp';
 
     const handleLogout = async () => {
       if (!auth) return;
@@ -58,7 +63,7 @@ export function Header() {
             <SidebarTrigger />
         </div>
         <div className="flex-1">
-            <h1 className="text-xl font-semibold">{title}</h1>
+            <h1 className="text-xl font-semibold">{pageTitle}</h1>
         </div>
         {isLoading ? (
           <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
@@ -82,10 +87,10 @@ export function Header() {
                   </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <Link href="/settings" passHref>
+               <Link href="/messages" passHref>
                 <DropdownMenuItem>
-                    <User className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    <span>Messages</span>
                 </DropdownMenuItem>
               </Link>
               <Link href="/settings" passHref>

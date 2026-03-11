@@ -206,8 +206,8 @@
         "members"
       ]
     },
-    "chatMessage": {
-      "title": "Chat Message",
+    "studyRoomMessage": {
+      "title": "Study Room Chat Message",
       "description": "A message in a study room chat.",
       "type": "object",
       "properties": {
@@ -232,9 +232,43 @@
         "createdAt"
       ]
     },
+    "conversation": {
+      "title": "Conversation",
+      "description": "A direct message thread between users.",
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "memberNames": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "memberEmails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "lastMessage": { "type": "string" },
+        "lastMessageTimestamp": { "type": "string", "format": "date-time" },
+        "lastMessageBy": { "type": "string" }
+      },
+      "required": ["members", "memberNames", "memberEmails"]
+    },
+    "directMessage": {
+        "title": "Direct Message",
+        "description": "A message within a direct conversation thread.",
+        "type": "object",
+        "properties": {
+            "authorId": { "type": "string" },
+            "text": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["authorId", "text", "createdAt"]
+    },
     "inboxMessage": {
       "title": "Inbox Message",
-      "description": "A message in a user's inbox.",
+      "description": "A message in a user's inbox, typically for notifications or invitations.",
       "type": "object",
       "properties": {
         "senderName": {
@@ -325,7 +359,20 @@
       "schema": {
         "$ref": "#/backend/entities/inboxMessage"
       },
-      "description": "Stores messages and invitations for a specific user."
+      "description": "Stores notifications and invitations for a specific user."
+    },
+    "/conversations/{conversationId}": {
+      "schema": {
+        "$ref": "#/backend/entities/conversation"
+      },
+      "description": "Stores metadata for a direct message thread.",
+      "subcollections": {
+        "/messages/{messageId}": {
+          "schema": {
+            "$ref": "#/backend/entities/directMessage"
+          }
+        }
+      }
     },
     "/resources/{resourceId}": {
       "schema": {
@@ -347,7 +394,7 @@
     },
     "/studyRooms/{roomId}/messages/{messageId}": {
       "schema": {
-        "$ref": "#/backend/entities/chatMessage"
+        "$ref": "#/backend/entities/studyRoomMessage"
       },
       "description": "Stores chat messages for a specific study room."
     }

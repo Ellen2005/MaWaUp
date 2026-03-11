@@ -19,7 +19,7 @@ import {
   LayoutDashboard,
   Library,
   LogOut,
-  Mail,
+  MessageSquare,
   Settings,
   Sparkles,
   UsersRound,
@@ -39,7 +39,7 @@ const navItems = [
   { href: '/study-rooms', label: 'Study Rooms', icon: UsersRound },
   { href: '/library', label: 'Resource Library', icon: Library },
   { href: '/analytics', label: 'Progress Analytics', icon: AreaChart },
-  { href: '/inbox', label: 'Inbox', icon: Mail },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/focus', label: 'Focus Zone', icon: Zap },
 ];
 
@@ -76,7 +76,7 @@ export function SidebarNav() {
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href) && (item.href === '/' ? pathname === '/' : true)}
                 tooltip={item.label}
               >
                 <Link href={item.href}>
