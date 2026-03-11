@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { User } from 'firebase/auth';
 import { Conversation } from './conversation-list';
 import { Button } from '@/components/ui/button';
