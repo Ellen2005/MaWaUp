@@ -149,25 +149,30 @@
       ]
     },
     "comment": {
-        "title": "Comment",
-        "description": "A comment on a resource.",
-        "type": "object",
-        "properties": {
-            "authorId": {
-                "type": "string"
-            },
-            "authorName": {
-                "type": "string"
-            },
-            "text": {
-                "type": "string"
-            },
-            "createdAt": {
-                "type": "string",
-                "format": "date-time"
-            }
+      "title": "Comment",
+      "description": "A comment on a resource.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string"
         },
-        "required": ["authorId", "authorName", "text", "createdAt"]
+        "authorName": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "text",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -201,10 +206,10 @@
       "description": "Stores community-contributed educational resources."
     },
     "/resources/{resourceId}/comments/{commentId}": {
-        "schema": {
-            "$ref": "#/backend/entities/comment"
-        },
-        "description": "Stores comments for a specific resource."
+      "schema": {
+        "$ref": "#/backend/entities/comment"
+      },
+      "description": "Stores comments for a specific resource."
     }
   }
 }

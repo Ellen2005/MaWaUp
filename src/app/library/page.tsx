@@ -47,6 +47,7 @@ type FirestoreResource = {
 
 type Comment = {
     id: string;
+    authorId: string;
     authorName: string;
     text: string;
     createdAt: Timestamp;
@@ -54,6 +55,7 @@ type Comment = {
 
 function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void; resource: FirestoreResource | null; user: any; }) {
     const [newComment, setNewComment] = useState('');
+    const { toast } = useToast();
     const firestore = useFirestore();
 
     const commentsQuery = useMemo(() => {
@@ -64,7 +66,10 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
     const { data: comments, isLoading } = useCollection<Comment>(commentsQuery);
 
     const handleCommentSubmit = async () => {
-        if (!newComment.trim() || !user || !firestore || !resource) return;
+        if (!newComment.trim() || !user || !firestore || !resource) {
+            toast({ variant: 'destructive', title: 'Cannot post comment', description: 'You must be logged in and provide text.' });
+            return;
+        }
         
         const commentData = {
             authorId: user.uid,
@@ -78,6 +83,7 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
             setNewComment('');
         } catch (error: any) {
             console.error("Error adding comment: ", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your comment.'});
         }
     };
 
@@ -91,7 +97,7 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
                     <DialogDescription>Read what the community is saying and share your thoughts.</DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="h-72 my-4 pr-6">
-                    {isLoading ? <Loader2 className="animate-spin" /> : (
+                    {isLoading ? <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div> : (
                         <div className="space-y-4">
                             {comments && comments.map(comment => (
                                 <div key={comment.id} className="flex items-start gap-3">
@@ -101,7 +107,7 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
                                     <div>
                                         <p className="font-semibold">{comment.authorName}</p>
                                         <p className="text-sm text-muted-foreground">{comment.text}</p>
-                                        <p className="text-xs text-muted-foreground mt-1">{comment.createdAt?.toDate().toLocaleTimeString()}</p>
+                                        <p className="text-xs text-muted-foreground mt-1">{comment.createdAt?.toDate().toLocaleString()}</p>
                                     </div>
                                 </div>
                             ))}
@@ -109,10 +115,12 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
                         </div>
                     )}
                 </ScrollArea>
-                <div className="flex items-start space-x-4">
-                    <Textarea placeholder="Write a comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
-                    <Button onClick={handleCommentSubmit} disabled={!newComment.trim()}>Post</Button>
-                </div>
+                {user && (
+                    <div className="flex items-start space-x-4">
+                        <Textarea placeholder="Write a comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
+                        <Button onClick={handleCommentSubmit} disabled={!newComment.trim()}>Post</Button>
+                    </div>
+                )}
             </DialogContent>
         </Dialog>
     );
@@ -128,7 +136,6 @@ export default function LibraryPage() {
     const [isContributeOpen, setIsContributeOpen] = useState(false);
     
     const [commentingResource, setCommentingResource] = useState<FirestoreResource | null>(null);
-    const [commentCounts, setCommentCounts] = useState<{[key: string]: number}>({});
     
     const { toast } = useToast();
 
@@ -144,7 +151,8 @@ export default function LibraryPage() {
             ...res,
             id: `ai-${index}`,
             authorName: 'MAWA AI',
-            likes: 0
+            likes: 0,
+            createdAt: Timestamp.now()
         } as FirestoreResource));
         return [...(firestoreResources || []), ...aiResources];
     }, [firestoreResources, aiResults]);
@@ -319,11 +327,11 @@ export default function LibraryPage() {
                             </CardContent>
                             <CardFooter className="flex justify-between items-center">
                                 <div className="flex gap-1 items-center">
-                                    <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)}>
+                                    <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)} disabled={resource.id.startsWith('ai-')}>
                                         <ThumbsUp className="mr-2 h-4 w-4" /> {resource.likes || 0}
                                     </Button>
-                                    <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)}>
-                                        <MessageCircle className="mr-2 h-4 w-4" /> {commentCounts[resource.id] || 0}
+                                    <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)} disabled={resource.id.startsWith('ai-')}>
+                                        <MessageCircle className="mr-2 h-4 w-4" /> Comment
                                     </Button>
                                     <Button variant="ghost" size="sm" onClick={() => handleShare(resource)}>
                                         <Share2 className="mr-2 h-4 w-4" /> Share
