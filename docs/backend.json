@@ -49,6 +49,36 @@
         "date",
         "type"
       ]
+    },
+    "vaultFile": {
+      "title": "Vault File",
+      "description": "Metadata for a file stored in the user's Knowledge Vault.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the file."
+        },
+        "type": {
+          "type": "string",
+          "description": "The MIME type of the file."
+        },
+        "size": {
+          "type": "number",
+          "description": "The size of the file in bytes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The creation date of the file record."
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "size",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -68,6 +98,12 @@
         "$ref": "#/backend/entities/event"
       },
       "description": "Stores events for a specific user."
+    },
+    "/users/{userId}/vaultFiles/{fileId}": {
+      "schema": {
+        "$ref": "#/backend/entities/vaultFile"
+      },
+      "description": "Stores metadata for files in the user's knowledge vault."
     }
   }
 }

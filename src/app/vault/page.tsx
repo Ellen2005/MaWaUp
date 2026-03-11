@@ -1,75 +1,146 @@
 'use client';
 
-import { useState, useRef, ChangeEvent } from 'react';
+import { useState, useRef, ChangeEvent, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Archive, Upload, MoreVertical, FileText, Trash2, Download } from "lucide-react";
+import { Archive, Upload, MoreVertical, FileText, Trash2, Loader2, Download } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import Link from 'next/link';
 
-type VaultFile = {
+type FirestoreVaultFile = {
     id: string;
     name: string;
     type: string;
-    size: string;
-    lastModified: string;
-    file: File;
+    size: number;
+    createdAt: Timestamp;
 };
 
+type DisplayFile = Omit<FirestoreVaultFile, 'size' | 'createdAt'> & {
+    size: string;
+    createdAt: string;
+}
+
 export default function VaultPage() {
-    const [files, setFiles] = useState<VaultFile[]>([]);
+    const { user, isLoading: userLoading } = useUser();
+    const firestore = useFirestore();
     const [searchTerm, setSearchTerm] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
+    const [isUploading, setIsUploading] = useState(false);
 
-    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const vaultQuery = useMemo(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'users', user.uid, 'vaultFiles'), orderBy('createdAt', 'desc'));
+    }, [user, firestore]);
+
+    const { data: firestoreFiles, isLoading: filesLoading } = useCollection<FirestoreVaultFile>(vaultQuery);
+    
+    const files: DisplayFile[] = useMemo(() => {
+        if (!firestoreFiles) return [];
+        return firestoreFiles.map(file => ({
+            ...file,
+            size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+            createdAt: file.createdAt.toDate().toLocaleDateString(),
+        }))
+    }, [firestoreFiles]);
+
+
+    const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+        if (!user || !firestore) {
+            toast({ variant: 'destructive', title: 'You must be logged in to upload files.' });
+            return;
+        }
         const uploadedFiles = e.target.files;
         if (!uploadedFiles) return;
 
-        const newFiles: VaultFile[] = Array.from(uploadedFiles).map(file => ({
-            id: `${file.name}-${file.lastModified}`,
-            name: file.name,
-            type: file.type || 'Unknown',
-            size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-            lastModified: new Date(file.lastModified).toLocaleDateString(),
-            file: file,
-        }));
-
-        setFiles(prev => [...prev, ...newFiles]);
-        toast({
-            title: 'Upload successful',
-            description: `${newFiles.length} file(s) added to your vault.`,
+        setIsUploading(true);
+        const uploadPromises = Array.from(uploadedFiles).map(file => {
+            const newFile = {
+                name: file.name,
+                type: file.type || 'Unknown',
+                size: file.size,
+                createdAt: serverTimestamp(),
+            };
+            // Note: In a real app, you would upload the file to Cloud Storage here
+            // and store the storage path in Firestore.
+            return addDoc(collection(firestore, 'users', user.uid, 'vaultFiles'), newFile);
         });
+
+        try {
+            await Promise.all(uploadPromises);
+            toast({
+                title: 'Upload successful',
+                description: `${uploadedFiles.length} file(s) added to your vault.`,
+            });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
+        }
+        setIsUploading(false);
+         // Reset file input
+        if(fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
     };
 
     const triggerFileUpload = () => {
         fileInputRef.current?.click();
     };
     
-    const deleteFile = (id: string) => {
-        setFiles(files.filter(f => f.id !== id));
-        toast({
-            variant: 'destructive',
-            title: 'File deleted',
-        });
-    };
-    
-    const downloadFile = (file: File) => {
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+    const deleteFile = async (id: string) => {
+        if (!user || !firestore) return;
+        try {
+            await deleteDoc(doc(firestore, 'users', user.uid, 'vaultFiles', id));
+            toast({
+                title: 'File deleted',
+            });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error deleting file', description: error.message });
+        }
     };
 
     const filteredFiles = files.filter(file => 
         file.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    const isLoading = userLoading || filesLoading;
+
+    if (isLoading) {
+        return (
+          <div className="flex h-[calc(100vh-10rem)] w-full items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+        );
+    }
+    
+    if (!user) {
+        return (
+            <div className="container mx-auto p-4 flex flex-col items-center">
+                <div className="text-center mb-8">
+                    <Archive className="h-16 w-16 text-primary mx-auto mb-4" />
+                    <h1 className="text-4xl font-bold tracking-tight">Knowledge Vault</h1>
+                    <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
+                        Securely store, manage, and access your notes and documents.
+                    </p>
+                </div>
+                <Card className="max-w-lg mx-auto">
+                    <CardHeader>
+                        <CardTitle>Log in to access your Vault</CardTitle>
+                        <CardDescription>Your files are saved securely to your account.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button asChild className="w-full">
+                            <Link href="/login">Log In or Sign Up</Link>
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
 
     return (
         <div className="container mx-auto p-4">
@@ -92,8 +163,8 @@ export default function VaultPage() {
                                 onChange={e => setSearchTerm(e.target.value)}
                                 className="max-w-xs"
                             />
-                            <Button onClick={triggerFileUpload}>
-                                <Upload className="h-4 w-4 mr-2" />
+                            <Button onClick={triggerFileUpload} disabled={isUploading}>
+                                {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
                                 Upload Files
                             </Button>
                             <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" multiple />
@@ -101,7 +172,7 @@ export default function VaultPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    {files.length === 0 ? (
+                    {files.length === 0 && !filesLoading ? (
                         <div className="text-center py-16 border-2 border-dashed rounded-lg">
                             <p className="text-muted-foreground">Your vault is empty.</p>
                             <Button variant="link" onClick={triggerFileUpload}>Upload your first document</Button>
@@ -114,18 +185,20 @@ export default function VaultPage() {
                                     <TableHead>Name</TableHead>
                                     <TableHead>Type</TableHead>
                                     <TableHead>Size</TableHead>
-                                    <TableHead>Last Modified</TableHead>
+                                    <TableHead>Date Added</TableHead>
                                     <TableHead className="w-[50px] text-right"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredFiles.map(file => (
+                                {filesLoading ? (
+                                    <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></TableCell></TableRow>
+                                ) : filteredFiles.map(file => (
                                     <TableRow key={file.id}>
                                         <TableCell><FileText className="text-muted-foreground" /></TableCell>
                                         <TableCell className="font-medium">{file.name}</TableCell>
                                         <TableCell>{file.type}</TableCell>
                                         <TableCell>{file.size}</TableCell>
-                                        <TableCell>{file.lastModified}</TableCell>
+                                        <TableCell>{file.createdAt}</TableCell>
                                         <TableCell>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
@@ -134,9 +207,9 @@ export default function VaultPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => downloadFile(file.file)}>
+                                                    <DropdownMenuItem disabled>
                                                         <Download className="mr-2 h-4 w-4" />
-                                                        Download
+                                                        Download (coming soon)
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem className="text-red-500" onClick={() => deleteFile(file.id)}>
                                                         <Trash2 className="mr-2 h-4 w-4" />
@@ -151,7 +224,11 @@ export default function VaultPage() {
                         </Table>
                     )}
                 </CardContent>
-                {files.length > 0 && <CardFooter><p className="text-xs text-muted-foreground">Disclaimer: Files are stored in your browser and will be lost on refresh. Backend storage coming soon!</p></CardFooter>}
+                 <CardFooter>
+                    <p className="text-xs text-muted-foreground">
+                        Note: This feature stores file metadata only. In a production app, files would be uploaded to a service like Firebase Cloud Storage to enable downloads.
+                    </p>
+                </CardFooter>
             </Card>
         </div>
     );
