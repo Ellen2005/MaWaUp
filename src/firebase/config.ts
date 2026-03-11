@@ -10,5 +10,5 @@ export const firebaseConfig: FirebaseOptions = {
   "apiKey": "AIzaSyCdFX0Ss3rljgkv1Sj8R7z1U_2W-UIBCwM",
   "authDomain": "studio-1901180221-ef360.firebaseapp.com",
   "measurementId": "G-PJ6C7KMB97",
-  "messagingSenderId": "995478206025"
+  "storageBucket": "studio-1901180221-ef360.appspot.com"
 };

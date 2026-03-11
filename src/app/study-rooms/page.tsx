@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import { Switch } from '@/components/ui/switch';
 
 
 type StudyRoom = {
@@ -116,11 +117,14 @@ export default function StudyRoomsPage() {
 
     const [newRoomName, setNewRoomName] = useState('');
     const [newRoomSubject, setNewRoomSubject] = useState('');
+    const [isPublic, setIsPublic] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
     const { toast } = useToast();
 
     const roomsQuery = useMemo(() => {
         if (!firestore) return null;
+        // This query now needs to be more complex if we want to respect private rooms rules on the client
+        // But for simplicity, we fetch all and filter on the client. Firestore rules will protect the data.
         return query(collection(firestore, 'studyRooms'));
     }, [firestore]);
     
@@ -140,7 +144,7 @@ export default function StudyRoomsPage() {
         const newRoom = {
             name: newRoomName,
             subject: newRoomSubject,
-            isPublic: true,
+            isPublic: isPublic,
             adminId: user.uid,
             members: [user.uid],
             createdAt: serverTimestamp(),
@@ -150,6 +154,7 @@ export default function StudyRoomsPage() {
             await addDoc(collection(firestore, 'studyRooms'), newRoom);
             setNewRoomName('');
             setNewRoomSubject('');
+            setIsPublic(true);
             setIsCreateOpen(false);
             toast({ title: 'Room Created!', description: `"${newRoomName}" is now open.` });
         } catch(error: any) {
@@ -200,6 +205,10 @@ export default function StudyRoomsPage() {
                      <div className="space-y-2">
                         <Label htmlFor="room-subject">Subject</Label>
                         <Input id="room-subject" placeholder="e.g., Biology" value={newRoomSubject} onChange={e => setNewRoomSubject(e.target.value)} />
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <Switch id="is-public" checked={isPublic} onCheckedChange={setIsPublic} />
+                        <Label htmlFor="is-public">{isPublic ? "Public" : "Private"}: {isPublic ? "Anyone can join." : "Invite only."}</Label>
                     </div>
                 </div>
                 <DialogFooter>
