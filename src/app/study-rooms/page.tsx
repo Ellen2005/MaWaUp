@@ -40,20 +40,19 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
 
         setIsInviting(true);
         try {
-            // Find user by email. Note: This requires an index on the 'email' field in the 'users' collection.
-            // Also, this pattern (client querying users collection) should be used with caution and restrictive security rules in production.
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where("email", "==", inviteEmail));
-            const querySnapshot = await getDocs(q);
+            // Find user by email using the usersByEmail collection.
+            const userByEmailRef = doc(firestore, "usersByEmail", inviteEmail);
+            const userByEmailSnap = await getDocs(query(collection(firestore, 'usersByEmail'), where('__name__', '==', inviteEmail)));
 
-            if (querySnapshot.empty) {
+
+            if (userByEmailSnap.empty) {
                 toast({ variant: 'destructive', title: 'User not found', description: `No user with the email ${inviteEmail} exists.` });
                 setIsInviting(false);
                 return;
             }
 
-            const recipient = querySnapshot.docs[0];
-            const recipientId = recipient.id;
+            const recipient = userByEmailSnap.docs[0];
+            const recipientId = recipient.data().uid;
             
             // Create a message in the recipient's inbox
             const inboxRef = collection(firestore, 'users', recipientId, 'inbox');
@@ -174,6 +173,10 @@ export default function StudyRoomsPage() {
     };
     
     const handleOpenInvite = (room: StudyRoom) => {
+        if (user?.uid !== room.adminId) {
+            toast({ variant: 'destructive', title: 'Permission Denied', description: 'Only the room admin can send invitations.'});
+            return;
+        }
         setSelectedRoom(room);
         setIsInviteOpen(true);
     };
