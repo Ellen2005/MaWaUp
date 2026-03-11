@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -8,64 +8,181 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { UsersRound, PlusCircle, Lock, Globe, Star, Mail } from "lucide-react";
+import { UsersRound, PlusCircle, Lock, Globe, Mail, Loader2 } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, doc, arrayUnion } from 'firebase/firestore';
 
-const initialRooms = [
-    { id: 1, name: 'Quantum Mechanics Study Sesh', members: 12, isPublic: true, subject: 'Physics', isMember: false },
-    { id: 2, name: 'Calculus Cram Crew', members: 8, isPublic: false, subject: 'Mathematics', isMember: true },
-    { id: 3, name: 'Organic Chemistry Help', members: 21, isPublic: true, subject: 'Chemistry', isMember: false },
-    { id: 4, name: 'CS Algorithms & Data Structures', members: 5, isPublic: true, subject: 'Computer Science', isMember: true },
-];
 
-export default function StudyRoomsPage() {
-    const [rooms, setRooms] = useState(initialRooms);
-    const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [isInviteOpen, setIsInviteOpen] = useState(false);
-    const [newRoomName, setNewRoomName] = useState('');
-    const [newRoomSubject, setNewRoomSubject] = useState('');
+type StudyRoom = {
+    id: string;
+    name: string;
+    subject: string;
+    isPublic: boolean;
+    adminId: string;
+    members: string[];
+}
+
+function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenChange: (open: boolean) => void, room: StudyRoom | null}) {
+    const [inviteEmail, setInviteEmail] = useState('');
+    const [isInviting, setIsInviting] = useState(false);
+    const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
 
-    const handleCreateRoom = () => {
-        if (!newRoomName.trim() || !newRoomSubject.trim()) {
-            toast({
-                variant: 'destructive',
-                title: 'Missing Information',
-                description: 'Please provide a name and subject for the room.'
-            });
+    const handleSendInvite = async () => {
+        if (!inviteEmail.trim() || !user || !firestore || !room) {
+            toast({ variant: 'destructive', title: 'Missing Information', description: 'Please provide a valid user email.' });
             return;
         }
-        const newRoom = {
-            id: rooms.length + 1,
-            name: newRoomName,
-            subject: newRoomSubject,
-            members: 1,
-            isPublic: true,
-            isMember: true,
-        };
-        setRooms(prev => [newRoom, ...prev]);
-        setNewRoomName('');
-        setNewRoomSubject('');
-        setIsCreateOpen(false);
-        toast({
-            title: 'Room Created!',
-            description: `"${newRoomName}" is now open.`
-        });
+
+        setIsInviting(true);
+        try {
+            // Find user by email. Note: This requires an index on the 'email' field in the 'users' collection.
+            // Also, this pattern (client querying users collection) should be used with caution and restrictive security rules in production.
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where("email", "==", inviteEmail));
+            const querySnapshot = await getDocs(q);
+
+            if (querySnapshot.empty) {
+                toast({ variant: 'destructive', title: 'User not found', description: `No user with the email ${inviteEmail} exists.` });
+                setIsInviting(false);
+                return;
+            }
+
+            const recipient = querySnapshot.docs[0];
+            const recipientId = recipient.id;
+            
+            // Create a message in the recipient's inbox
+            const inboxRef = collection(firestore, 'users', recipientId, 'inbox');
+            await addDoc(inboxRef, {
+                senderName: user.displayName || 'Anonymous',
+                subject: `Invitation to join study room: ${room.name}`,
+                snippet: `You've been invited to join a collaborative study session.`,
+                body: `Hello! \n\nYou have been personally invited by ${user.displayName} to join the "${room.name}" study room. Join now to start collaborating!`,
+                timestamp: serverTimestamp(),
+                isRead: false,
+                tag: 'invitation',
+                type: 'invitation',
+                invitationDetails: {
+                    roomId: room.id,
+                    roomName: room.name,
+                    status: 'pending',
+                }
+            });
+
+            toast({ title: 'Invite Sent', description: `Your invitation has been sent to ${inviteEmail}.` });
+            onOpenChange(false);
+            setInviteEmail('');
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error sending invite', description: error.message });
+        }
+        setIsInviting(false);
     };
     
-    const handleSendInvite = () => {
-        toast({ title: 'Invite Sent', description: 'Your invitation has been sent to the user.' });
-        setIsInviteOpen(false);
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Invite to {room?.name}</DialogTitle>
+                    <DialogDescription>Send an invitation to a user via their MaWaUp email.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="invite-email">User Email</Label>
+                        <Input id="invite-email" placeholder="user@mawaup.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSendInvite} disabled={isInviting}>
+                        {isInviting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        <Mail className="mr-2 h-4 w-4" /> Send Invite
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export default function StudyRoomsPage() {
+    const { user, isLoading: userLoading } = useUser();
+    const firestore = useFirestore();
+
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
+    const [selectedRoom, setSelectedRoom] = useState<StudyRoom | null>(null);
+
+    const [newRoomName, setNewRoomName] = useState('');
+    const [newRoomSubject, setNewRoomSubject] = useState('');
+    const [isCreating, setIsCreating] = useState(false);
+    const { toast } = useToast();
+
+    const roomsQuery = useMemo(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'studyRooms'));
+    }, [firestore]);
+    
+    const { data: rooms, isLoading: roomsLoading } = useCollection<StudyRoom>(roomsQuery);
+
+    const handleCreateRoom = async () => {
+        if (!newRoomName.trim() || !newRoomSubject.trim()) {
+            toast({ variant: 'destructive', title: 'Missing Information', description: 'Please provide a name and subject for the room.' });
+            return;
+        }
+        if (!user || !firestore) {
+            toast({ variant: 'destructive', title: 'Authentication Error', description: 'You must be logged in to create a room.'});
+            return;
+        }
+
+        setIsCreating(true);
+        const newRoom = {
+            name: newRoomName,
+            subject: newRoomSubject,
+            isPublic: true,
+            adminId: user.uid,
+            members: [user.uid],
+            createdAt: serverTimestamp(),
+        };
+
+        try {
+            await addDoc(collection(firestore, 'studyRooms'), newRoom);
+            setNewRoomName('');
+            setNewRoomSubject('');
+            setIsCreateOpen(false);
+            toast({ title: 'Room Created!', description: `"${newRoomName}" is now open.` });
+        } catch(error: any) {
+            toast({ variant: 'destructive', title: 'Error creating room', description: error.message });
+        }
+        setIsCreating(false);
     };
 
-    const myRooms = rooms.filter(r => r.isMember);
-    const publicRooms = rooms.filter(r => r.isPublic && !r.isMember);
+    const handleJoinRoom = async (room: StudyRoom) => {
+        if (!user || !firestore) return;
+
+        const roomRef = doc(firestore, 'studyRooms', room.id);
+        try {
+            await updateDoc(roomRef, {
+                members: arrayUnion(user.uid)
+            });
+            toast({ title: 'Joined Room!', description: `You are now a member of "${room.name}".`});
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error joining room', description: error.message });
+        }
+    };
+    
+    const handleOpenInvite = (room: StudyRoom) => {
+        setSelectedRoom(room);
+        setIsInviteOpen(true);
+    };
+
+    const myRooms = useMemo(() => rooms?.filter(r => r.members.includes(user?.uid || '')) || [], [rooms, user]);
+    const publicRooms = useMemo(() => rooms?.filter(r => r.isPublic && !r.members.includes(user?.uid || '')) || [], [rooms, user]);
 
   return (
     <div className="container mx-auto p-4">
-        {/* Create Room Dialog */}
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogContent>
                 <DialogHeader>
@@ -84,30 +201,14 @@ export default function StudyRoomsPage() {
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-                    <Button onClick={handleCreateRoom}>Create Room</Button>
+                    <Button onClick={handleCreateRoom} disabled={isCreating}>
+                        {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>} Create Room
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
         
-        {/* Invite Dialog */}
-        <Dialog open={isInviteOpen} onOpenChange={setIsInviteOpen}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Invite to Study Room</DialogTitle>
-                    <DialogDescription>Send an invitation to a user via their MaWaUp email.</DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="invite-email">User Email</Label>
-                        <Input id="invite-email" placeholder="user@mawaup.com" />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsInviteOpen(false)}>Cancel</Button>
-                    <Button onClick={handleSendInvite}><Mail className="mr-2 h-4 w-4" /> Send Invite</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <InviteDialog isOpen={isInviteOpen} onOpenChange={setIsInviteOpen} room={selectedRoom}/>
 
         <header className="text-center mb-8">
             <UsersRound className="h-16 w-16 text-primary mx-auto mb-4" />
@@ -117,95 +218,86 @@ export default function StudyRoomsPage() {
             </p>
         </header>
 
-        <div className="flex justify-center mb-8">
-             <Button onClick={() => setIsCreateOpen(true)}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Create New Room
-            </Button>
-        </div>
-        
-        <div className='space-y-12'>
-            {/* My Rooms */}
-            <div>
-                <h2 className="text-2xl font-bold mb-4">My Rooms</h2>
-                {myRooms.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {myRooms.map(room => (
-                            <Card key={room.id} className="flex flex-col hover:shadow-lg transition-shadow">
-                                <CardHeader>
-                                    <CardTitle className="flex items-start justify-between">
-                                        <span>{room.name}</span>
-                                        <Badge variant={room.isPublic ? "secondary" : "outline"} className="flex items-center gap-1.5">
-                                            {room.isPublic ? <Globe className="h-3 w-3"/> : <Lock className="h-3 w-3"/>}
-                                            {room.isPublic ? "Public" : "Private"}
-                                        </Badge>
-                                    </CardTitle>
-                                    <CardDescription>{room.subject}</CardDescription>
-                                </CardHeader>
-                                <CardContent className="flex-grow">
-                                     <div className="flex -space-x-2 overflow-hidden">
-                                        {Array.from({ length: Math.min(room.members, 5) }).map((_, i) => (
-                                            <Avatar key={i} className="inline-block h-8 w-8 rounded-full ring-2 ring-background">
-                                                 <AvatarImage src={`https://picsum.photos/seed/${room.id + i}/40/40`} />
-                                                 <AvatarFallback>P</AvatarFallback>
-                                            </Avatar>
-                                        ))}
-                                          {room.members > 5 && <Avatar className="h-8 w-8 border-2 border-dashed flex items-center justify-center bg-muted">
-                                            <AvatarFallback className="text-xs">+{room.members - 5}</AvatarFallback>
-                                        </Avatar>}
-                                    </div>
-                                    <p className="text-sm text-muted-foreground mt-2">{room.members} members currently in room</p>
-                                </CardContent>
-                                <CardFooter className="flex gap-2">
-                                    <Button asChild className="w-full">
-                                        <Link href={`/study-rooms/${room.id}`}>Enter Room</Link>
-                                    </Button>
-                                    <Button variant="outline" onClick={() => setIsInviteOpen(true)}>Invite</Button>
-                                </CardFooter>
-                            </Card>
-                        ))}
-                    </div>
-                ) : (
-                    <p className="text-muted-foreground">You haven't joined any rooms yet.</p>
-                )}
+        {user && (
+            <div className="flex justify-center mb-8">
+                <Button onClick={() => setIsCreateOpen(true)}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create New Room
+                </Button>
             </div>
+        )}
 
-            <Separator />
+        {userLoading ? <div className="flex justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div> : !user ? (
+             <Card className="max-w-lg mx-auto">
+                <CardHeader><CardTitle>Log In to Join or Create Rooms</CardTitle></CardHeader>
+                <CardContent><Button asChild className="w-full"><Link href="/login">Log In or Sign Up</Link></Button></CardContent>
+            </Card>
+        ) : (
+            <div className='space-y-12'>
+                <div>
+                    <h2 className="text-2xl font-bold mb-4">My Rooms</h2>
+                    {roomsLoading && <div className="p-4 text-center"><Loader2 className="animate-spin"/></div>}
+                    {myRooms.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {myRooms.map(room => (
+                                <Card key={room.id} className="flex flex-col hover:shadow-lg transition-shadow">
+                                    <CardHeader>
+                                        <CardTitle className="flex items-start justify-between">
+                                            <span>{room.name}</span>
+                                            <Badge variant={room.isPublic ? "secondary" : "outline"} className="flex items-center gap-1.5">
+                                                {room.isPublic ? <Globe className="h-3 w-3"/> : <Lock className="h-3 w-3"/>}
+                                                {room.isPublic ? "Public" : "Private"}
+                                            </Badge>
+                                        </CardTitle>
+                                        <CardDescription>{room.subject}</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="flex-grow">
+                                        <p className="text-sm text-muted-foreground mt-2">{room.members.length} members</p>
+                                    </CardContent>
+                                    <CardFooter className="flex gap-2">
+                                        <Button asChild className="w-full">
+                                            <Link href={`/study-rooms/${room.id}`}>Enter Room</Link>
+                                        </Button>
+                                        <Button variant="outline" onClick={() => handleOpenInvite(room)}>Invite</Button>
+                                    </CardFooter>
+                                </Card>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-muted-foreground">You haven't joined or created any rooms yet.</p>
+                    )}
+                </div>
 
-            {/* Public Rooms */}
-            <div>
-                 <h2 className="text-2xl font-bold mb-4">Discover Public Rooms</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {publicRooms.map(room => (
-                        <Card key={room.id} className="flex flex-col hover:shadow-lg transition-shadow">
-                            <CardHeader>
-                                <CardTitle>{room.name}</CardTitle>
-                                <CardDescription>{room.subject}</CardDescription>
-                            </CardHeader>
-                            <CardContent className="flex-grow">
-                                <div className="flex -space-x-2 overflow-hidden">
-                                    {Array.from({ length: Math.min(room.members, 5) }).map((_, i) => (
-                                        <Avatar key={i} className="inline-block h-8 w-8 rounded-full ring-2 ring-background">
-                                            <AvatarImage src={`https://picsum.photos/seed/${room.id + i}/40/40`} />
-                                            <AvatarFallback>P</AvatarFallback>
-                                        </Avatar>
-                                    ))}
-                                    {room.members > 5 && <Avatar className="h-8 w-8 border-2 border-dashed flex items-center justify-center bg-muted">
-                                        <AvatarFallback className="text-xs">+{room.members - 5}</AvatarFallback>
-                                    </Avatar>}
-                                </div>
-                                <p className="text-sm text-muted-foreground mt-2">{room.members} members</p>
-                            </CardContent>
-                            <CardFooter>
-                                <Button asChild className="w-full" variant="secondary">
-                                    <Link href={`/study-rooms/${room.id}`}>Join Room</Link>
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    ))}
+                <Separator />
+
+                <div>
+                    <h2 className="text-2xl font-bold mb-4">Discover Public Rooms</h2>
+                    {roomsLoading && <div className="p-4 text-center"><Loader2 className="animate-spin"/></div>}
+                    {publicRooms.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {publicRooms.map(room => (
+                                <Card key={room.id} className="flex flex-col hover:shadow-lg transition-shadow">
+                                    <CardHeader>
+                                        <CardTitle>{room.name}</CardTitle>
+                                        <CardDescription>{room.subject}</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="flex-grow">
+                                        <p className="text-sm text-muted-foreground mt-2">{room.members.length} members</p>
+                                    </CardContent>
+                                    <CardFooter>
+                                        <Button onClick={() => handleJoinRoom(room)} className="w-full" variant="secondary">
+                                            Join Room
+                                        </Button>
+                                    </CardFooter>
+                                </Card>
+                            ))}
+                        </div>
+                    ) : (
+                         <p className="text-muted-foreground">No other public rooms available to join.</p>
+                    )}
                 </div>
             </div>
-        </div>
+        )}
     </div>
   );
 }

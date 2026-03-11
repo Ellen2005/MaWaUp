@@ -173,6 +173,102 @@
         "text",
         "createdAt"
       ]
+    },
+    "studyRoom": {
+      "title": "Study Room",
+      "description": "A collaborative study room.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "adminId": {
+          "type": "string"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "subject",
+        "isPublic",
+        "adminId",
+        "members"
+      ]
+    },
+    "inboxMessage": {
+      "title": "Inbox Message",
+      "description": "A message in a user's inbox.",
+      "type": "object",
+      "properties": {
+        "senderName": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "message",
+            "invitation"
+          ]
+        },
+        "invitationDetails": {
+          "type": "object",
+          "properties": {
+            "roomId": {
+              "type": "string"
+            },
+            "roomName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "accepted",
+                "rejected"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "senderName",
+        "subject",
+        "snippet",
+        "body",
+        "timestamp",
+        "isRead",
+        "type"
+      ]
     }
   },
   "auth": {
@@ -199,6 +295,12 @@
       },
       "description": "Stores metadata for files in the user's knowledge vault."
     },
+    "/users/{userId}/inbox/{messageId}": {
+      "schema": {
+        "$ref": "#/backend/entities/inboxMessage"
+      },
+      "description": "Stores messages and invitations for a specific user."
+    },
     "/resources/{resourceId}": {
       "schema": {
         "$ref": "#/backend/entities/resource"
@@ -210,6 +312,12 @@
         "$ref": "#/backend/entities/comment"
       },
       "description": "Stores comments for a specific resource."
+    },
+    "/studyRooms/{roomId}": {
+      "schema": {
+        "$ref": "#/backend/entities/studyRoom"
+      },
+      "description": "Stores information about collaborative study rooms."
     }
   }
 }

@@ -35,9 +35,16 @@ export default function SignupPage() {
 
       await updateProfile(user, { displayName: name });
 
+      // Create a document in the 'users' collection
       await setDoc(doc(firestore, "users", user.uid), {
           name: name,
           email: user.email,
+      });
+
+      // Create a document that maps the email to the UID for invites
+      // In a real app, this should be handled by a Cloud Function for security.
+      await setDoc(doc(firestore, "usersByEmail", user.email!), {
+          uid: user.uid,
       });
       
       toast({ title: 'Account created successfully!' });
