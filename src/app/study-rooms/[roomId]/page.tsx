@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -13,49 +13,46 @@ import { mawaAssistantDebate } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
   ScreenShare, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Map, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Minimize2
+  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
+import { doc, getDoc, collection, query, orderBy, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 
-type Message = {
+type DebateMessage = {
     role: 'user' | 'model';
     content: string;
 };
 
-const mockParticipants = [
-    { name: 'Alice', avatar: 'https://picsum.photos/seed/10/40/40', isMicOn: true, isAdmin: true, isSpeaking: true },
-    { name: 'Bob', avatar: 'https://picsum.photos/seed/11/40/40', isMicOn: false, isAdmin: false, isSpeaking: false },
-    { name: 'Charlie', avatar: 'https://picsum.photos/seed/12/40/40', isMicOn: true, isAdmin: false, isSpeaking: false },
-    { name: 'You', avatar: 'https://picsum.photos/seed/13/40/40', isMicOn: true, isAdmin: false, isSpeaking: false },
-];
-
-const mockChatData = [
-    { sender: 'Alice', message: 'Hey everyone! Ready to start?' },
-    { sender: 'You', message: 'Yep, ready when you are.' },
-    { sender: 'Bob', message: 'Let\'s do it. I\'m a bit stuck on chapter 3.' },
-    { sender: 'Alice', message: 'No problem, we can start there. I\'ll pull up the whiteboard.' },
-];
-
-function FeaturePlaceholder({ title, description, icon: Icon, children }: { title: string, description: string, icon: React.ElementType, children?: React.ReactNode }) {
-    return (
-        <Card className="h-full border-dashed">
-            <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
-                <Icon className="h-12 w-12 text-muted-foreground mb-4" />
-                <h3 className="text-xl font-semibold">{title}</h3>
-                <p className="text-muted-foreground mt-2 max-w-sm">{description}</p>
-                {children}
-                <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
-            </CardContent>
-        </Card>
-    );
+type ChatMessage = {
+    id: string;
+    authorId: string;
+    authorName: string;
+    text: string;
+    createdAt: Timestamp;
 }
+
+type Participant = {
+    id: string;
+    name: string;
+    photoURL?: string;
+};
+
+type StudyRoom = {
+    id: string;
+    name: string;
+    subject: string;
+    isPublic: boolean;
+    adminId: string;
+    members: string[];
+};
 
 function AiDebateTab() {
     const [topic, setTopic] = useState('');
     const [userStance, setUserStance] = useState('');
-    const [messages, setMessages] = useState<Message[]>([]);
+    const [messages, setMessages] = useState<DebateMessage[]>([]);
     const [currentMessage, setCurrentMessage] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
@@ -73,7 +70,7 @@ function AiDebateTab() {
             return;
         }
         setIsLoading(true);
-        const firstUserMessage: Message = { role: 'user', content: userStance };
+        const firstUserMessage: DebateMessage = { role: 'user', content: userStance };
         setMessages([firstUserMessage]);
         try {
             const output = await mawaAssistantDebate({ topic, userStance, history: [] });
@@ -88,7 +85,7 @@ function AiDebateTab() {
 
     const handleSendReply = async () => {
         if (!currentMessage.trim() || isLoading) return;
-        const newMessages: Message[] = [...messages, { role: 'user', content: currentMessage }];
+        const newMessages: DebateMessage[] = [...messages, { role: 'user', content: currentMessage }];
         setMessages(newMessages);
         setCurrentMessage('');
         setIsLoading(true);
@@ -156,13 +153,54 @@ function AiDebateTab() {
 
 export default function StudyRoomPage() {
     const params = useParams();
+    const { user, isLoading: isUserLoading } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const roomId = params.roomId as string;
+    
     const [isMicOn, setIsMicOn] = useState(true);
     const [isVideoOn, setIsVideoOn] = useState(false);
     const [chatMessage, setChatMessage] = useState('');
-    const [mockChat, setMockChat] = useState(mockChatData);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const [participants, setParticipants] = useState<Participant[]>([]);
+    const [isSendingMessage, setIsSendingMessage] = useState(false);
+
     const videoRef = useRef<HTMLVideoElement>(null);
-    const { toast } = useToast();
+    const chatScrollAreaRef = useRef<HTMLDivElement>(null);
+
+    const roomRef = useMemo(() => {
+        if (!firestore || !roomId) return null;
+        return doc(firestore, 'studyRooms', roomId) as doc<StudyRoom>;
+    }, [firestore, roomId]);
+
+    const { data: room, isLoading: isRoomLoading } = useDoc<StudyRoom>(roomRef);
+
+    useEffect(() => {
+        if (room && firestore) {
+            const fetchParticipants = async () => {
+                const participantPromises = room.members.map(memberId => getDoc(doc(firestore, 'users', memberId)));
+                const participantDocs = await Promise.all(participantPromises);
+                const participantData = participantDocs
+                    .filter(pDoc => pDoc.exists())
+                    .map(pDoc => ({ id: pDoc.id, ...pDoc.data() } as Participant));
+                setParticipants(participantData);
+            };
+            fetchParticipants();
+        }
+    }, [room, firestore]);
+
+    const messagesQuery = useMemo(() => {
+        if (!firestore || !roomId) return null;
+        return query(collection(firestore, 'studyRooms', roomId, 'messages'), orderBy('createdAt', 'asc'));
+    }, [firestore, roomId]);
+
+    const { data: messages, isLoading: isMessagesLoading } = useCollection<ChatMessage>(messagesQuery);
+    
+     useEffect(() => {
+        if (chatScrollAreaRef.current) {
+            chatScrollAreaRef.current.scrollTo({ top: chatScrollAreaRef.current.scrollHeight, behavior: 'smooth' });
+        }
+    }, [messages]);
 
     useEffect(() => {
         return () => {
@@ -201,19 +239,83 @@ export default function StudyRoomPage() {
         }
     };
     
-    const handleSendChatMessage = () => {
-        if (!chatMessage.trim()) return;
-        setMockChat([...mockChat, { sender: 'You', message: chatMessage }]);
-        setChatMessage('');
+    const handleSendChatMessage = async () => {
+        if (!chatMessage.trim() || !user || !firestore || !roomId) return;
+        setIsSendingMessage(true);
+        const newMessage = {
+            authorId: user.uid,
+            authorName: user.displayName || 'Anonymous',
+            text: chatMessage,
+            createdAt: serverTimestamp()
+        };
+        try {
+            await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), newMessage);
+            setChatMessage('');
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
+        } finally {
+            setIsSendingMessage(false);
+        }
     };
+    
+    if (isUserLoading || isRoomLoading) {
+        return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin"/></div>
+    }
 
+    if (!user) {
+        return (
+            <div className="flex h-full w-full items-center justify-center">
+                 <Card className="max-w-md text-center">
+                     <CardHeader>
+                        <CardTitle>Access Denied</CardTitle>
+                     </CardHeader>
+                    <CardContent>
+                        <p>You must be logged in to enter a study room.</p>
+                        <Button asChild className="mt-4"><Link href="/login">Log In</Link></Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+    
+    if (!room) {
+        return (
+             <div className="flex h-full w-full items-center justify-center">
+                 <Card className="max-w-md text-center">
+                     <CardHeader>
+                        <CardTitle>Room Not Found</CardTitle>
+                     </CardHeader>
+                    <CardContent>
+                        <p>This study room does not exist or has been deleted.</p>
+                        <Button asChild className="mt-4"><Link href="/study-rooms">Back to Rooms</Link></Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+    
+    if (!room.isPublic && !room.members.includes(user.uid)) {
+        return (
+             <div className="flex h-full w-full items-center justify-center">
+                 <Card className="max-w-md text-center">
+                     <CardHeader>
+                        <CardTitle>This is a Private Room</CardTitle>
+                     </CardHeader>
+                    <CardContent>
+                        <p>You must be invited to join this study room.</p>
+                        <Button asChild className="mt-4"><Link href="/study-rooms">Back to Rooms</Link></Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
 
     return (
-        <div className="h-[calc(100vh-8rem)] w-full flex flex-col gap-4">
+        <div className="h-full w-full flex flex-col gap-4">
             <header className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold">Quantum Mechanics Study Sesh</h1>
-                    <p className="text-muted-foreground">Room ID: {params.roomId}</p>
+                    <h1 className="text-2xl font-bold">{room?.name || 'Study Room'}</h1>
+                    <p className="text-muted-foreground">{room?.subject}</p>
                 </div>
                  <TooltipProvider>
                     <div className="flex items-center gap-2 p-2 rounded-lg bg-muted">
@@ -318,23 +420,23 @@ export default function StudyRoomPage() {
                 <div className="h-full flex flex-col gap-4 overflow-y-auto">
                      <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg"><Users /> Participants ({mockParticipants.length})</CardTitle>
+                            <CardTitle className="flex items-center gap-2 text-lg"><Users /> Participants ({participants.length})</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <ScrollArea className="h-32">
                                 <div className="space-y-3">
-                                {mockParticipants.map(p => (
-                                    <div key={p.name} className="flex items-center justify-between">
+                                {participants.map(p => (
+                                    <div key={p.id} className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <Avatar className={`h-8 w-8 ${p.isSpeaking ? 'ring-2 ring-green-500' : ''}`}>
-                                                <AvatarImage src={p.avatar} />
-                                                <AvatarFallback>{p.name.charAt(0)}</AvatarFallback>
+                                            <Avatar className={`h-8 w-8`}>
+                                                <AvatarImage src={p.photoURL} />
+                                                <AvatarFallback>{p.name?.charAt(0)}</AvatarFallback>
                                             </Avatar>
                                             <p className="font-medium text-sm">{p.name}</p>
                                         </div>
                                         <div className='flex items-center gap-2'>
-                                            {p.isAdmin && <Badge variant="secondary"><Star className="h-3 w-3 mr-1" />Admin</Badge>}
-                                            {p.isMicOn ? <Mic className="h-4 w-4 text-green-500" /> : <MicOff className="h-4 w-4 text-muted-foreground" />}
+                                            {room?.adminId === p.id && <Badge variant="secondary"><Star className="h-3 w-3 mr-1" />Admin</Badge>}
+                                            {p.id === user.uid ? (isMicOn ? <Mic className="h-4 w-4 text-green-500" /> : <MicOff className="h-4 w-4 text-muted-foreground" />) : <Mic className="h-4 w-4 text-green-500" />}
                                         </div>
                                     </div>
                                 ))}
@@ -345,12 +447,13 @@ export default function StudyRoomPage() {
                     <Card className="flex-1 flex flex-col">
                         <CardHeader><CardTitle className="text-lg flex items-center gap-2"><MessageCircle /> Chat</CardTitle></CardHeader>
                         <CardContent className="flex-1 overflow-hidden p-0">
-                             <ScrollArea className="h-full p-6">
+                             <ScrollArea className="h-full p-6" ref={chatScrollAreaRef}>
                                 <div className="space-y-4">
-                                    {mockChat.map((chat, i) => (
-                                        <div key={i} className={`flex flex-col ${chat.sender === 'You' ? 'items-end' : 'items-start'}`}>
-                                            <span className="text-xs text-muted-foreground">{chat.sender}</span>
-                                            <div className={`p-2 rounded-lg max-w-[80%] ${chat.sender === 'You' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{chat.message}</div>
+                                    {isMessagesLoading ? <Loader2 className="mx-auto animate-spin"/> :
+                                     messages && messages.map((chat) => (
+                                        <div key={chat.id} className={`flex flex-col ${chat.authorId === user.uid ? 'items-end' : 'items-start'}`}>
+                                            <span className="text-xs text-muted-foreground">{chat.authorName}</span>
+                                            <div className={`p-2 rounded-lg max-w-[80%] ${chat.authorId === user.uid ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{chat.text}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -358,8 +461,10 @@ export default function StudyRoomPage() {
                         </CardContent>
                         <div className="p-4 border-t">
                             <form onSubmit={(e) => { e.preventDefault(); handleSendChatMessage(); }} className="relative">
-                                <Input placeholder="Type a message..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10"/>
-                                <Button type="submit" size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Send className="h-4 w-4" /></Button>
+                                <Input placeholder="Type a message..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10" disabled={isSendingMessage} />
+                                <Button type="submit" size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" disabled={isSendingMessage || !chatMessage.trim()}>
+                                    {isSendingMessage ? <Loader2 className="h-4 w-4 animate-spin"/> : <Send className="h-4 w-4" />}
+                                </Button>
                             </form>
                         </div>
                     </Card>

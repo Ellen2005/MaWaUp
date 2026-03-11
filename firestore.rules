@@ -36,6 +36,10 @@ service cloud.firestore {
       // Allow admin to make any changes, allow public joins if room is public
       allow update: if request.auth != null && (request.auth.uid == resource.data.adminId || (resource.data.isPublic == true && request.resource.data.members == resource.data.members.concat([request.auth.uid])));
       allow delete: if request.auth != null && request.auth.uid == resource.data.adminId;
+
+      match /messages/{messageId} {
+        allow read, create: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
+      }
     }
 
     // A user collection that maps emails to UIDs. This is needed for the invite system.

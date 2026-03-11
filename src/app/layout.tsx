@@ -38,9 +38,9 @@ export default function RootLayout({
                 </Sidebar>
                 <SidebarInset>
                     <Header />
-                    <main className="p-4 lg:p-6">
+                    <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
                         {children}
-                    </main>
+                    </div>
                 </SidebarInset>
             </SidebarProvider>
           </FirebaseClientProvider>

@@ -206,6 +206,32 @@
         "members"
       ]
     },
+    "chatMessage": {
+      "title": "Chat Message",
+      "description": "A message in a study room chat.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string"
+        },
+        "authorName": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "text",
+        "createdAt"
+      ]
+    },
     "inboxMessage": {
       "title": "Inbox Message",
       "description": "A message in a user's inbox.",
@@ -318,6 +344,12 @@
         "$ref": "#/backend/entities/studyRoom"
       },
       "description": "Stores information about collaborative study rooms."
+    },
+    "/studyRooms/{roomId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/backend/entities/chatMessage"
+      },
+      "description": "Stores chat messages for a specific study room."
     }
   }
 }

@@ -1,19 +1,18 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { UsersRound, PlusCircle, Lock, Globe, Mail, Loader2 } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
-import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, doc, arrayUnion, onSnapshot } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
 
 
@@ -42,8 +41,8 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
         setIsInviting(true);
         try {
             // Find user by email using the usersByEmail collection.
-            const userByEmailRef = doc(firestore, "usersByEmail", inviteEmail);
-            const userByEmailSnap = await getDocs(query(collection(firestore, 'usersByEmail'), where('__name__', '==', inviteEmail)));
+            const userByEmailQuery = query(collection(firestore, 'usersByEmail'), where('__name__', '==', inviteEmail));
+            const userByEmailSnap = await getDocs(userByEmailQuery);
 
 
             if (userByEmailSnap.empty) {
@@ -120,15 +119,45 @@ export default function StudyRoomsPage() {
     const [isPublic, setIsPublic] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
     const { toast } = useToast();
-
-    const roomsQuery = useMemo(() => {
-        if (!firestore) return null;
-        // This query now needs to be more complex if we want to respect private rooms rules on the client
-        // But for simplicity, we fetch all and filter on the client. Firestore rules will protect the data.
-        return query(collection(firestore, 'studyRooms'));
-    }, [firestore]);
     
-    const { data: rooms, isLoading: roomsLoading } = useCollection<StudyRoom>(roomsQuery);
+    const [myRooms, setMyRooms] = useState<StudyRoom[]>([]);
+    const [publicRooms, setPublicRooms] = useState<StudyRoom[]>([]);
+    const [roomsLoading, setRoomsLoading] = useState(true);
+
+    useEffect(() => {
+        if (!user || !firestore) {
+            setRoomsLoading(false);
+            return;
+        }
+
+        setRoomsLoading(true);
+        const qMyRooms = query(collection(firestore, 'studyRooms'), where('members', 'array-contains', user.uid));
+        
+        const unsubMyRooms = onSnapshot(qMyRooms, (snapshot) => {
+            const myRoomsData = snapshot.docs.map(doc => ({...doc.data(), id: doc.id})) as StudyRoom[];
+            setMyRooms(myRoomsData);
+
+            // After getting my rooms, fetch public rooms and filter
+            const qPublicRooms = query(collection(firestore, 'studyRooms'), where('isPublic', '==', true));
+            const unsubPublicRooms = onSnapshot(qPublicRooms, (publicSnapshot) => {
+                const publicRoomsData = publicSnapshot.docs.map(doc => ({...doc.data(), id: doc.id})) as StudyRoom[];
+                const myRoomIds = new Set(myRoomsData.map(r => r.id));
+                setPublicRooms(publicRoomsData.filter(r => !myRoomIds.has(r.id)));
+                setRoomsLoading(false);
+            }, (error) => {
+                console.error("Error fetching public rooms: ", error);
+                setRoomsLoading(false);
+            });
+            
+            return () => unsubPublicRooms();
+        }, (error) => {
+            console.error("Error fetching user's rooms: ", error);
+            setRoomsLoading(false);
+        });
+
+        return () => unsubMyRooms();
+
+    }, [user, firestore]);
 
     const handleCreateRoom = async () => {
         if (!newRoomName.trim() || !newRoomSubject.trim()) {
@@ -185,9 +214,6 @@ export default function StudyRoomsPage() {
         setSelectedRoom(room);
         setIsInviteOpen(true);
     };
-
-    const myRooms = useMemo(() => rooms?.filter(r => r.members.includes(user?.uid || '')) || [], [rooms, user]);
-    const publicRooms = useMemo(() => rooms?.filter(r => r.isPublic && !r.members.includes(user?.uid || '')) || [], [rooms, user]);
 
   return (
     <div className="container mx-auto p-4">
@@ -276,7 +302,7 @@ export default function StudyRoomsPage() {
                             ))}
                         </div>
                     ) : (
-                        <p className="text-muted-foreground">You haven't joined or created any rooms yet.</p>
+                        !roomsLoading && <p className="text-muted-foreground">You haven't joined or created any rooms yet.</p>
                     )}
                 </div>
 
@@ -305,7 +331,7 @@ export default function StudyRoomsPage() {
                             ))}
                         </div>
                     ) : (
-                         <p className="text-muted-foreground">No other public rooms available to join.</p>
+                         !roomsLoading && <p className="text-muted-foreground">No other public rooms available to join.</p>
                     )}
                 </div>
             </div>
