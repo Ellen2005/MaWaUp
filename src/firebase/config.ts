@@ -5,10 +5,10 @@ import { FirebaseOptions } from 'firebase/app';
 
 // Replace with your actual Firebase config
 export const firebaseConfig: FirebaseOptions = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  "projectId": "studio-1901180221-ef360",
+  "appId": "1:995478206025:web:63ca3671013e851de7f198",
+  "apiKey": "AIzaSyCdFX0Ss3rljgkv1Sj8R7z1U_2W-UIBCwM",
+  "authDomain": "studio-1901180221-ef360.firebaseapp.com",
+  "measurementId": "G-PJ6C7KMB97",
+  "messagingSenderId": "995478206025"
 };
