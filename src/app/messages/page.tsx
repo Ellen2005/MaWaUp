@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, getDocs, or } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, getDocs, doc, getDoc, or } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, User, MessageSquarePlus } from 'lucide-react';
@@ -63,22 +63,21 @@ export default function MessagesPage() {
         }
 
         // Find recipient user
-        const userByEmailQuery = query(collection(firestore, 'usersByEmail'), where('__name__', '==', recipientEmail));
-        const userByEmailSnap = await getDocs(userByEmailQuery);
+        const userByEmailRef = doc(firestore, 'usersByEmail', recipientEmail);
+        const userByEmailSnap = await getDoc(userByEmailRef);
 
-        if (userByEmailSnap.empty) {
+        if (!userByEmailSnap.exists()) {
             throw new Error("User not found");
         }
-        const recipient = userByEmailSnap.docs[0];
-        const recipientId = recipient.data().uid;
+        const recipientId = userByEmailSnap.data().uid;
         
         const recipientDocRef = doc(firestore, 'users', recipientId);
-        const recipientSnap = await getDocs(query(collection(firestore, 'users'), where('__name__', '==', recipientId)));
+        const recipientSnap = await getDoc(recipientDocRef);
 
-        if (recipientSnap.empty) {
+        if (!recipientSnap.exists()) {
              throw new Error("Could not find recipient's user profile.");
         }
-        const recipientData = recipientSnap.docs[0].data();
+        const recipientData = recipientSnap.data();
 
         // Create new conversation
         const newConversationRef = await addDoc(collection(firestore, 'conversations'), {

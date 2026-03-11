@@ -109,11 +109,16 @@ function SummarizeAndExplainTab() {
       } catch (error) {
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings to use this feature.',
+        });
       }
     };
 
     getCameraPermission();
-  }, [isCameraOpen]);
+  }, [isCameraOpen, toast]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -459,7 +464,11 @@ function FlashcardGeneratorTab() {
         if (videoRef.current) videoRef.current.srcObject = stream;
       } catch (error) {
         setHasCameraPermission(false);
-        toast({ variant: 'destructive', title: 'Camera Access Denied' });
+        toast({ 
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.'
+        });
       }
     };
     getCameraPermission();

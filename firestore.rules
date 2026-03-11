@@ -75,6 +75,10 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read, create: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
       }
+      
+      match /debate/singleton {
+        allow read, write: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/studyRooms/$(roomId)).data.members;
+      }
     }
   }
 }

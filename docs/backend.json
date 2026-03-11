@@ -232,6 +232,44 @@
         "createdAt"
       ]
     },
+    "studyRoomDebate": {
+      "title": "Study Room Debate State",
+      "description": "The state of the collaborative AI debate in a study room.",
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string"
+        },
+        "initialStance": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "model"
+                ]
+              },
+              "content": {
+                "type": "string"
+              },
+              "authorName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "content"
+            ]
+          }
+        }
+      }
+    },
     "conversation": {
       "title": "Conversation",
       "description": "A direct message thread between users.",
@@ -239,32 +277,60 @@
       "properties": {
         "members": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "memberNames": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "memberEmails": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
-        "lastMessage": { "type": "string" },
-        "lastMessageTimestamp": { "type": "string", "format": "date-time" },
-        "lastMessageBy": { "type": "string" }
+        "lastMessage": {
+          "type": "string"
+        },
+        "lastMessageTimestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastMessageBy": {
+          "type": "string"
+        }
       },
-      "required": ["members", "memberNames", "memberEmails"]
+      "required": [
+        "members",
+        "memberNames",
+        "memberEmails"
+      ]
     },
     "directMessage": {
-        "title": "Direct Message",
-        "description": "A message within a direct conversation thread.",
-        "type": "object",
-        "properties": {
-            "authorId": { "type": "string" },
-            "text": { "type": "string" },
-            "createdAt": { "type": "string", "format": "date-time" }
+      "title": "Direct Message",
+      "description": "A message within a direct conversation thread.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string"
         },
-        "required": ["authorId", "text", "createdAt"]
+        "text": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "text",
+        "createdAt"
+      ]
     },
     "inboxMessage": {
       "title": "Inbox Message",
@@ -397,6 +463,12 @@
         "$ref": "#/backend/entities/studyRoomMessage"
       },
       "description": "Stores chat messages for a specific study room."
+    },
+    "/studyRooms/{roomId}/debate/singleton": {
+      "schema": {
+        "$ref": "#/backend/entities/studyRoomDebate"
+      },
+      "description": "Stores the state of the collaborative AI debate for a study room."
     }
   }
 }

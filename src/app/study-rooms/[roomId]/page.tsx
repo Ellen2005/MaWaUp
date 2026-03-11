@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { mawaAssistantDebate } from '@/ai/flows/mawa-assistant-debate';
+import { mawaAssistantDebate, MawaAssistantDebateInput } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
   ScreenShare, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
@@ -19,12 +19,19 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
-import { doc, getDoc, collection, query, orderBy, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 type DebateMessage = {
     role: 'user' | 'model';
     content: string;
+    authorName?: string;
 };
+
+type StudyRoomDebate = {
+    topic: string;
+    initialStance: string;
+    messages: DebateMessage[];
+}
 
 type ChatMessage = {
     id: string;
@@ -50,54 +57,85 @@ type StudyRoom = {
 };
 
 function AiDebateTab() {
+    const { roomId } = useParams() as { roomId: string };
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    
     const [topic, setTopic] = useState('');
     const [userStance, setUserStance] = useState('');
-    const [messages, setMessages] = useState<DebateMessage[]>([]);
     const [currentMessage, setCurrentMessage] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const { toast } = useToast();
+
+    const debateRef = useMemo(() => {
+        if (!firestore || !roomId) return null;
+        return doc(firestore, 'studyRooms', roomId, 'debate', 'singleton');
+    }, [firestore, roomId]);
+
+    const { data: debateState, isLoading: isDebateLoading } = useDoc<StudyRoomDebate>(debateRef as any);
+    
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (scrollAreaRef.current) {
             scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
         }
-    }, [messages]);
+    }, [debateState?.messages]);
 
     const handleStartDebate = async () => {
-        if (!topic.trim() || !userStance.trim()) {
-            toast({ variant: 'destructive', title: 'Topic and stance are required.' });
+        if (!topic.trim() || !userStance.trim() || !user || !debateRef) {
+            toast({ variant: 'destructive', title: 'Missing information or user not logged in.' });
             return;
         }
         setIsLoading(true);
-        const firstUserMessage: DebateMessage = { role: 'user', content: userStance };
-        setMessages([firstUserMessage]);
+        
+        const firstUserMessage: DebateMessage = { role: 'user', content: userStance, authorName: user.displayName || 'Anonymous' };
+        
         try {
-            const output = await mawaAssistantDebate({ topic, userStance, history: [] });
-            setMessages(prev => [...prev, { role: 'model', content: output.response }]);
+            const mawaInput: MawaAssistantDebateInput = { topic, userStance, history: [] };
+            const output = await mawaAssistantDebate(mawaInput);
+            
+            const newDebateState: StudyRoomDebate = {
+                topic,
+                initialStance: userStance,
+                messages: [firstUserMessage, { role: 'model', content: output.response }]
+            };
+            await setDoc(debateRef, newDebateState);
+            
         } catch (error) {
             console.error('Error starting debate:', error);
             toast({ variant: 'destructive', title: 'An error occurred starting the debate.' });
-            setMessages([]);
         }
         setIsLoading(false);
     };
 
     const handleSendReply = async () => {
-        if (!currentMessage.trim() || isLoading) return;
-        const newMessages: DebateMessage[] = [...messages, { role: 'user', content: currentMessage }];
-        setMessages(newMessages);
-        setCurrentMessage('');
+        if (!currentMessage.trim() || isLoading || !user || !debateState || !debateRef) return;
+        
+        const newUserMessage: DebateMessage = { role: 'user', content: currentMessage, authorName: user.displayName || 'Anonymous' };
+        const updatedMessages = [...debateState.messages, newUserMessage];
+        
+        // Optimistically update the UI
+        await setDoc(debateRef, { ...debateState, messages: updatedMessages }, { merge: true });
+        
         setIsLoading(true);
-
-        const history = newMessages.slice(1);
+        setCurrentMessage('');
 
         try {
-            const output = await mawaAssistantDebate({ topic, userStance, history });
-            setMessages(prev => [...prev, { role: 'model', content: output.response }]);
+            const mawaInput = {
+                topic: debateState.topic,
+                userStance: debateState.initialStance,
+                history: updatedMessages
+            };
+            const output = await mawaAssistantDebate(mawaInput);
+            
+            const finalMessages = [...updatedMessages, { role: 'model', content: output.response }];
+            await setDoc(debateRef, { ...debateState, messages: finalMessages }, { merge: true });
+
         } catch (error) {
             console.error('Error replying in debate:', error);
             toast({ variant: 'destructive', title: 'An error occurred during the debate.' });
+            // Revert optimistic update on error if needed
         }
         setIsLoading(false);
     };
@@ -105,7 +143,8 @@ function AiDebateTab() {
     return (
          <Card className="h-full">
             <CardContent className="h-full flex flex-col p-6">
-                {messages.length === 0 ? (
+                {isDebateLoading ? <div className="m-auto"><Loader2 className="h-8 w-8 animate-spin" /></div> :
+                 !debateState ? (
                     <div className="m-auto flex flex-col items-center text-center max-w-lg gap-4">
                         <Brain className="h-16 w-16 text-primary" />
                         <h3 className="text-2xl font-bold">AI Debate Arena</h3>
@@ -120,13 +159,17 @@ function AiDebateTab() {
                     </div>
                 ) : (
                     <div className="flex flex-col h-full">
+                        <div className="pb-4 border-b mb-4">
+                            <h4 className="font-bold text-lg">{debateState.topic}</h4>
+                        </div>
                         <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
                             <div className="space-y-4">
-                                {messages.map((message, index) => (
+                                {debateState.messages.map((message, index) => (
                                 <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}>
                                     {message.role === 'model' && <Bot className="w-6 h-6 text-primary flex-shrink-0" />}
                                     <div className={`p-3 rounded-lg max-w-[85%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                    <p className="whitespace-pre-wrap">{message.content}</p>
+                                        {message.role === 'user' && <p className="text-xs font-bold mb-1">{message.authorName}</p>}
+                                        <p className="whitespace-pre-wrap">{message.content}</p>
                                     </div>
                                 </div>
                                 ))}
@@ -176,7 +219,6 @@ export default function StudyRoomPage() {
     const { data: room, isLoading: isRoomLoading } = useDoc<StudyRoom>(roomRef as any);
 
     const messagesQuery = useMemo(() => {
-        // Only create the query if the user is a member of the room
         if (!firestore || !roomId || !user || !room || !room.members.includes(user.uid)) {
             return null;
         }
