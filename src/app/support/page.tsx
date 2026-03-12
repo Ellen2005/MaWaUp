@@ -1,7 +1,7 @@
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LifeBuoy, Mail, File, Cloud, Users, Server } from "lucide-react";
+import { LifeBuoy, Mail, Cloud, Users, Server } from "lucide-react";
 
 const faqItems = [
     {
@@ -18,17 +18,17 @@ const faqItems = [
     },
     {
         question: "Why do I get a 'User not found' error when trying to start a conversation?",
-        answer: "This error occurs if the email address you entered does not belong to a registered user. Please double-check the spelling and ensure the person has a MaWaUp account. The app uses a secure lookup method, so the email must match exactly."
+        answer: "This error occurs if the email address you entered does not belong to a registered user. Please double-check the spelling and ensure the person has a MaWaUp account. Upon signup, the app creates a special lookup record to make users discoverable by email."
     },
     {
         question: "How do file uploads in the Knowledge Vault & Resource Library work?",
-        answer: "This is a great question. For security and simplicity, this application only saves file *metadata* (like the name and size) to the database, not the actual file content. This demonstrates the file management UI and database structure. To enable full uploads and downloads in a real-world application, a developer would need to manually set up and connect a cloud storage service like Firebase Cloud Storage. This involves writing additional backend code to handle the file data itself. The 'Download' buttons are currently disabled to reflect this."
+        answer: "When you upload a file in the Knowledge Vault or contribute a Document to the library, the entire file is encoded and stored directly in the Firestore database. This allows you to download your files from any device. However, be aware that storing large files in Firestore can become expensive in a real-world, scaled application. For production use, it's recommended to integrate a dedicated file storage service like Firebase Cloud Storage."
     },
     {
         question: "How do I join a Study Room?",
-        answer: "You can join any 'Public' room from the 'Discover Public Rooms' section on the Study Rooms page. To join a 'Private' room, you must receive an invitation from the room's administrator via an in-app message in your Messages inbox."
+        answer: "You can join any 'Public' room from the 'Discover Public Rooms' section on the Study Rooms page. To join a 'Private' room, you must receive an invitation from the room's administrator. Invitations appear in your 'Inbox', which you can access from the sidebar."
     },
-     {
+    {
         question: "Are the Whiteboard and Notes in Study Rooms collaborative?",
         answer: "In this version of the app, the Whiteboard and Notes features are functional but not collaborative in real-time. They serve as personal scratchpads within the study room. Building real-time, multi-user collaboration for these features requires a complex backend setup (e.g., a WebSockets server) beyond the scope of this demonstration."
     },
@@ -36,7 +36,7 @@ const faqItems = [
         question: "How does the Focus Zone timer work?",
         answer: "The Focus Zone uses the Pomodoro Technique. When a timer (e.g., a 25-minute work session) ends, a simple alarm will sound. The app must be open in your browser for the alarm to play. After a work session, it will automatically switch to a short break."
     },
-     {
+    {
         question: "Is there a mobile app?",
         answer: "A dedicated mobile app is on our roadmap. For now, the web application is fully responsive and works great on mobile browsers."
     }
@@ -95,7 +95,7 @@ export default function SupportPage() {
                             <CardDescription>Notes on manual setup for full functionality.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-2 text-sm">
-                           <p><strong className="text-primary">File Storage:</strong> To enable uploads/downloads, configure Firebase Cloud Storage and write the backend functions to handle file streams.</p>
+                           <p><strong className="text-primary">File Storage:</strong> This demo app stores file data directly in Firestore. For production, switch to Firebase Cloud Storage to reduce costs and improve performance.</p>
                            <p><strong className="text-primary">Real-time Collaboration:</strong> For live whiteboards, notes, and video, integrate a service like WebRTC and a backend signaling server.</p>
                         </CardContent>
                     </Card>

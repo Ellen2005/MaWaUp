@@ -71,13 +71,19 @@
           "type": "string",
           "format": "date-time",
           "description": "The creation date of the file record."
+        },
+        "fileDataUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The base64 data URL of the uploaded file."
         }
       },
       "required": [
         "name",
         "type",
         "size",
-        "createdAt"
+        "createdAt",
+        "fileDataUrl"
       ]
     },
     "resource": {
@@ -106,6 +112,19 @@
           "type": "string",
           "format": "uri",
           "description": "A URL to the resource, if applicable."
+        },
+        "content": {
+            "type": "string",
+            "description": "The content of the resource, for blog posts."
+        },
+        "fileDataUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The base64 data URL of an uploaded document."
+        },
+        "fileName": {
+            "type": "string",
+            "description": "The name of an uploaded document."
         },
         "subject": {
           "type": "string"
@@ -426,6 +445,15 @@
         "$ref": "#/backend/entities/user"
       },
       "description": "Stores user profile information."
+    },
+    "/usersByEmail/{email}": {
+        "schema": {
+            "type": "object",
+            "properties": {
+                "uid": { "type": "string" }
+            }
+        },
+        "description": "A collection for quickly looking up a user's UID by their email address."
     },
     "/users/{userId}/events/{eventId}": {
       "schema": {

@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, getDocs, doc } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, getDoc, doc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, MessageSquarePlus } from 'lucide-react';
@@ -70,22 +70,28 @@ export default function MessagesPage() {
             return;
         }
 
-        // Search directly in the users collection by email
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('email', '==', formattedEmail));
-        const querySnapshot = await getDocs(q);
+        // Use the usersByEmail collection for lookup
+        const userByEmailRef = doc(firestore, "usersByEmail", formattedEmail);
+        const userByEmailSnap = await getDoc(userByEmailRef);
 
-        if (querySnapshot.empty) {
+
+        if (!userByEmailSnap.exists()) {
             throw new Error("User not found. Please make sure the email is correct and the user is registered.");
         }
 
-        const recipientDoc = querySnapshot.docs[0];
-        const recipientId = recipientDoc.id;
-        const recipientData = recipientDoc.data();
+        const recipientUid = userByEmailSnap.data().uid;
+        const recipientRef = doc(firestore, 'users', recipientUid);
+        const recipientSnap = await getDoc(recipientRef);
+
+        if (!recipientSnap.exists()) {
+             throw new Error("Could not find user details. The user may have deleted their account.");
+        }
+
+        const recipientData = recipientSnap.data();
 
         // Create new conversation
         const newConversationRef = await addDoc(collection(firestore, 'conversations'), {
-            members: [user.uid, recipientId],
+            members: [user.uid, recipientUid],
             memberNames: [user.displayName, recipientData.name],
             memberEmails: [user.email, recipientData.email],
             lastMessage: 'Conversation started',

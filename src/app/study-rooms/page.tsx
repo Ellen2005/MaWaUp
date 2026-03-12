@@ -37,23 +37,23 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
             toast({ variant: 'destructive', title: 'Missing Information', description: 'Please provide a valid user email.' });
             return;
         }
-
+    
         setIsInviting(true);
         try {
-            // Find user by email using the usersByEmail collection.
-            const userByEmailQuery = query(collection(firestore, 'usersByEmail'), where('__name__', '==', inviteEmail));
-            const userByEmailSnap = await getDocs(userByEmailQuery);
-
-
-            if (userByEmailSnap.empty) {
+            // Search directly in users collection by email (same as messaging)
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('email', '==', inviteEmail.toLowerCase().trim()));
+            const querySnapshot = await getDocs(q);
+    
+            if (querySnapshot.empty) {
                 toast({ variant: 'destructive', title: 'User not found', description: `No user with the email ${inviteEmail} exists.` });
                 setIsInviting(false);
                 return;
             }
-
-            const recipient = userByEmailSnap.docs[0];
-            const recipientId = recipient.data().uid;
-            
+    
+            const recipientDoc = querySnapshot.docs[0];
+            const recipientId = recipientDoc.id;
+    
             // Create a message in the recipient's inbox
             const inboxRef = collection(firestore, 'users', recipientId, 'inbox');
             await addDoc(inboxRef, {
@@ -71,7 +71,7 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
                     status: 'pending',
                 }
             });
-
+    
             toast({ title: 'Invite Sent', description: `Your invitation has been sent to ${inviteEmail}.` });
             onOpenChange(false);
             setInviteEmail('');

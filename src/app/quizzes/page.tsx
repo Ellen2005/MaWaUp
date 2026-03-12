@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart, File } from 'lucide-react';
+import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { useUser, useFirestore } from '@/firebase';
@@ -19,8 +19,8 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
 type QuizState = 'config' | 'loading' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
-type QuestionType = 'multiple-choice' | 'short-answer' | 'essay' | 'fill-in-the-blank';
-const availableQuestionTypes: QuestionType[] = ['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank'];
+type QuestionType = 'multiple-choice' | 'short-answer' | 'essay' | 'fill-in-the-blank' | 'calculation' | 'reading-comprehension';
+const availableQuestionTypes: QuestionType[] = ['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank', 'calculation', 'reading-comprehension'];
 
 type QuizConfigData = {
   topic: string;
@@ -127,18 +127,20 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
           <Button variant="outline" onClick={() => document.getElementById('file-upload')?.click()} className="w-full justify-start gap-2">
             <Upload className="h-4 w-4" /> {fileName || 'Upload a file'}
           </Button>
-
-          <Label>Question Types</Label>
-          <div className="flex flex-wrap gap-4">
-            {availableQuestionTypes.map(type => (
-              <div key={type} className="flex items-center space-x-2">
-                <Checkbox id={type} checked={config.questionTypes.includes(type)} onCheckedChange={() => handleQuestionTypeChange(type)} />
-                <Label htmlFor={type} className="font-normal capitalize">{type.replace('-', ' ')}</Label>
-              </div>
-            ))}
-          </div>
         </div>
         <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>Question Types</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {availableQuestionTypes.map(type => (
+                <div key={type} className="flex items-center space-x-2">
+                  <Checkbox id={type} checked={config.questionTypes.includes(type)} onCheckedChange={() => handleQuestionTypeChange(type)} />
+                  <Label htmlFor={type} className="font-normal capitalize text-sm">{type.replace('-', ' ')}</Label>
+                </div>
+              ))}
+            </div>
+          </div>
+          
           <Label htmlFor="quiz-mode">Mode</Label>
           <Select value={config.quizMode} onValueChange={(val: 'quiz' | 'exam-prep') => setConfig(p => ({...p, quizMode: val}))}>
             <SelectTrigger><SelectValue /></SelectTrigger>
@@ -163,9 +165,6 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
               <SelectItem value="hard">Hard</SelectItem>
             </SelectContent>
           </Select>
-
-          <Label htmlFor="duration">Timer (Minutes, Optional)</Label>
-          <Input id="duration" type="number" placeholder="e.g., 10" value={config.duration || ''} onChange={e => setConfig(p => ({ ...p, duration: e.target.value ? Number(e.target.value) : undefined }))}/>
         </div>
       </CardContent>
       <CardFooter>
@@ -231,11 +230,21 @@ function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOut
           </RadioGroup>
         );
       case 'short-answer':
+      case 'calculation':
         return <Textarea placeholder="Your answer..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} rows={4} />;
       case 'essay':
         return <Textarea placeholder="Your essay..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} rows={10} />;
       case 'fill-in-the-blank':
         return <Input placeholder="Fill in the blank..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} />;
+      case 'reading-comprehension':
+        return (
+            <div className="space-y-4">
+                <Card className="bg-muted p-4">
+                    <CardDescription>{question.context}</CardDescription>
+                </Card>
+                <Textarea placeholder="Your answer based on the passage..." value={selectedAnswers[currentQuestionIndex] || ''} onChange={(e) => handleAnswerSelect(e.target.value)} rows={4} />
+            </div>
+        )
       default:
         return null;
     }
@@ -273,9 +282,9 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const answerableQuestions = quiz.filter(q => q.type === 'multiple-choice' || q.type === 'fill-in-the-blank' || q.type === 'short-answer');
+  const answerableQuestions = quiz.filter(q => q.type !== 'essay' && q.type !== 'reading-comprehension'); // Reading comp is subjective for now
   
-  const score = answerableQuestions.reduce((acc, question, index) => {
+  const score = answerableQuestions.reduce((acc, question) => {
     const originalIndex = quiz.findIndex(q => q.question === question.question);
     const userAnswer = answers[originalIndex]?.trim().toLowerCase();
     const correctAnswer = (question as any).correctAnswer?.trim().toLowerCase();
@@ -328,7 +337,7 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
           <h3 className="font-semibold text-xl flex items-center gap-2"><BarChart/> Review Your Answers:</h3>
           {quiz.map((question, index) => {
             const userAnswer = answers[index];
-            const isScorable = question.type === 'multiple-choice' || question.type === 'fill-in-the-blank' || question.type === 'short-answer';
+            const isScorable = question.type !== 'essay';
             const isCorrect = isScorable && userAnswer?.trim().toLowerCase() === (question as any).correctAnswer?.trim().toLowerCase();
             
             return (
@@ -344,6 +353,12 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
                     <p className="font-semibold">Your answer:</p>
                     <p className={`whitespace-pre-wrap ${isScorable && !isCorrect ? 'text-red-600' : ''}`}>{userAnswer || <span className="italic text-muted-foreground">Not answered</span>}</p>
                   </div>
+                  {question.type === 'reading-comprehension' && (
+                     <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-md border-l-4 border-blue-500">
+                          <p className="font-semibold text-blue-800 dark:text-blue-300">Passage:</p>
+                          <p className="text-muted-foreground italic">"{question.context}"</p>
+                      </div>
+                  )}
                   {(isScorable) && (
                       <div className={`p-3 rounded-md ${isCorrect ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}>
                           {!isCorrect && <p className="font-semibold">Correct answer: <span className="font-normal text-primary">{(question as any).correctAnswer}</span></p>}

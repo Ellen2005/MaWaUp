@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, FormEvent } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { CalendarDays, Plus, Trash2, Loader2 } from "lucide-react";
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
@@ -138,33 +138,12 @@ export default function PlannerPage() {
                         <CardHeader>
                             <CardTitle>Calendar</CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="flex justify-center">
                             <Calendar
                                 mode="single"
                                 selected={selectedDate}
                                 onSelect={setSelectedDate}
-                                className="rounded-md border w-full"
-                                classNames={{
-                                    months: "w-full",
-                                    month: "w-full space-y-4 p-3",
-                                    caption: "flex justify-center pt-1 relative items-center",
-                                    caption_label: "text-sm font-medium",
-                                    nav: "space-x-1 flex items-center",
-                                    nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
-                                    nav_button_previous: "absolute left-1",
-                                    nav_button_next: "absolute right-1",
-                                    table: "w-full border-collapse",
-                                    head_row: "flex w-full",
-                                    head_cell: "flex-1 text-center text-muted-foreground text-[0.8rem] font-normal py-2",
-                                    row: "flex w-full mt-1",
-                                    cell: "flex-1 text-center text-sm p-0 relative",
-                                    day: "w-full h-9 flex items-center justify-center rounded-md hover:bg-accent font-normal aria-selected:opacity-100",
-                                    day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-                                    day_today: "bg-accent text-accent-foreground",
-                                    day_outside: "text-muted-foreground opacity-50",
-                                    day_disabled: "text-muted-foreground opacity-50",
-                                    day_hidden: "invisible",
-                                }}
+                                className="rounded-md border"
                                 modifiers={{
                                     hasEvent: events.map(e => e.date),
                                 }}

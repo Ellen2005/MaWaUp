@@ -44,6 +44,7 @@ type FirestoreResource = {
     likes: number;
     fileDataUrl?: string; 
     fileName?: string;
+    content?: string;
 };
 
 type Comment = {
@@ -137,17 +138,19 @@ export default function LibraryPage() {
     const [isContributeOpen, setIsContributeOpen] = useState(false);
     
     const [commentingResource, setCommentingResource] = useState<FirestoreResource | null>(null);
+    const [viewingResource, setViewingResource] = useState<FirestoreResource | null>(null);
     
     const { toast } = useToast();
 
     const resourcesQuery = useMemo(() => {
-        if (!firestore || !user) return null;
+        if (!firestore) return null;
         return query(collection(firestore, 'resources'), orderBy('createdAt', 'desc'));
-    }, [firestore, user]);
+    }, [firestore]);
 
     const { data: firestoreResources, isLoading: resourcesLoading } = useCollection<FirestoreResource>(resourcesQuery);
-
+    
     const allResources = useMemo(() => {
+        if (!firestoreResources) return [];
         const aiResources = (aiResults?.resources || []).map((res, index) => ({
             ...res,
             id: `ai-${index}`,
@@ -157,6 +160,7 @@ export default function LibraryPage() {
         } as FirestoreResource));
         return [...(firestoreResources || []), ...aiResources];
     }, [firestoreResources, aiResults]);
+
 
     const filteredResources = useMemo(() => {
         if (!queryTerm.trim()) return allResources;
@@ -169,6 +173,10 @@ export default function LibraryPage() {
     
 
     const handleSearch = async () => {
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Please log in to search.'});
+            return;
+        }
         setIsAiSearching(true);
         if (queryTerm.trim()) {
             const result = await aiResourceFinderSearch({ query: queryTerm });
@@ -185,7 +193,7 @@ export default function LibraryPage() {
             toast({ variant: 'destructive', title: 'Authentication Error', description: 'You must be logged in to contribute.' });
             return;
         }
-
+    
         let fileDataUrl: string | undefined = undefined;
         if (newResource.file) {
             fileDataUrl = await new Promise((resolve, reject) => {
@@ -196,22 +204,24 @@ export default function LibraryPage() {
             });
         }
         
+        const resourceData = {
+            title: newResource.title,
+            description: newResource.description,
+            type: newResource.type,
+            subject: newResource.subject,
+            difficulty: newResource.difficulty,
+            authorId: user.uid,
+            authorName: user.displayName || 'Anonymous',
+            createdAt: serverTimestamp(),
+            likes: 0,
+            link: newResource.link || '',
+            content: newResource.content || '',
+            fileDataUrl: fileDataUrl,
+            fileName: newResource.file?.name || ''
+        };
+    
         try {
-            await addDoc(collection(firestore, 'resources'), {
-                title: newResource.title,
-                description: newResource.description,
-                type: newResource.type,
-                link: newResource.link || '',
-                subject: newResource.subject,
-                difficulty: newResource.difficulty,
-                authorId: user.uid,
-                authorName: user.displayName || 'Anonymous',
-                createdAt: serverTimestamp(),
-                likes: 0,
-                fileDataUrl,
-                fileName: newResource.file?.name
-            });
-
+            await addDoc(collection(firestore, 'resources'), resourceData);
             setIsContributeOpen(false);
             toast({ title: 'Contribution added!', description: `Thank you for adding "${newResource.title}".` });
         } catch (error: any) {
@@ -252,49 +262,10 @@ export default function LibraryPage() {
 
     const isLoading = userLoading || resourcesLoading;
 
-    return (
-        <div className="container mx-auto p-4 flex flex-col items-center">
-            <ContributeModal isOpen={isContributeOpen} onOpenChange={setIsContributeOpen} onContribute={handleContribute} />
-            <CommentDialog 
-                isOpen={!!commentingResource}
-                onOpenChange={() => setCommentingResource(null)}
-                resource={commentingResource}
-                user={user}
-            />
-            <div className="text-center mb-8">
-                <Library className="h-16 w-16 text-primary mx-auto mb-4" />
-                <h1 className="text-4xl font-bold tracking-tight">Community Resource Library</h1>
-                <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-                    Access a verified and organized collection of educational resources from the community.
-                </p>
-            </div>
-
-             {user && (
-                <div className="flex w-full max-w-xl items-center space-x-2 mb-8">
-                    <Input
-                        type="text"
-                        placeholder="Search for a topic..."
-                        value={queryTerm}
-                        onChange={(e) => setQueryTerm(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                        disabled={isAiSearching}
-                    />
-                    <Button onClick={handleSearch} disabled={isAiSearching}>
-                        {isAiSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
-                        <span className="sr-only">Search</span>
-                    </Button>
-                    <Button onClick={() => setIsContributeOpen(true)}>
-                        <PlusCircle className="mr-2 h-4 w-4"/>
-                        Contribute
-                    </Button>
-                </div>
-            )}
-
-
-            {isLoading && <Loader2 className="mt-8 h-10 w-10 animate-spin text-primary" />}
-            
-            {!user && !userLoading && (
-                 <Card className="max-w-lg mx-auto">
+    if (!user && !userLoading) {
+        return (
+            <div className="container mx-auto p-4 flex flex-col items-center">
+                <Card className="max-w-lg mx-auto mt-16">
                     <CardHeader>
                         <CardTitle>Log in to access the library</CardTitle>
                         <CardDescription>Join the community to share and find resources.</CardDescription>
@@ -305,9 +276,63 @@ export default function LibraryPage() {
                         </Button>
                     </CardContent>
                 </Card>
-            )}
+            </div>
+        );
+    }
+    
+    return (
+        <div className="container mx-auto p-4 flex flex-col items-center">
+            <ContributeModal isOpen={isContributeOpen} onOpenChange={setIsContributeOpen} onContribute={handleContribute} />
+            <CommentDialog 
+                isOpen={!!commentingResource}
+                onOpenChange={() => setCommentingResource(null)}
+                resource={commentingResource}
+                user={user}
+            />
+             <Dialog open={!!viewingResource} onOpenChange={() => setViewingResource(null)}>
+                <DialogContent className="max-w-4xl h-[90vh]">
+                    <DialogHeader>
+                        <DialogTitle>{viewingResource?.title}</DialogTitle>
+                        <DialogDescription>By {viewingResource?.authorName} on {viewingResource?.createdAt.toDate().toLocaleDateString()}</DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="prose dark:prose-invert py-4 flex-1">
+                        <div dangerouslySetInnerHTML={{ __html: viewingResource?.content || '' }} />
+                    </ScrollArea>
+                </DialogContent>
+            </Dialog>
 
-            {user && filteredResources.length > 0 && (
+            <div className="text-center mb-8">
+                <Library className="h-16 w-16 text-primary mx-auto mb-4" />
+                <h1 className="text-4xl font-bold tracking-tight">Community Resource Library</h1>
+                <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
+                    Access a verified and organized collection of educational resources from the community.
+                </p>
+            </div>
+
+            <div className="flex w-full max-w-xl items-center space-x-2 mb-8">
+                <Input
+                    type="text"
+                    placeholder="Search for a topic..."
+                    value={queryTerm}
+                    onChange={(e) => setQueryTerm(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                    disabled={isAiSearching}
+                />
+                <Button onClick={handleSearch} disabled={isAiSearching || !user}>
+                    {isAiSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
+                    <span className="sr-only">Search</span>
+                </Button>
+                <Button onClick={() => setIsContributeOpen(true)} disabled={!user}>
+                    <PlusCircle className="mr-2 h-4 w-4"/>
+                    Contribute
+                </Button>
+            </div>
+
+
+            {isLoading && <Loader2 className="mt-8 h-10 w-10 animate-spin text-primary" />}
+            
+
+            {!isLoading && filteredResources.length > 0 && (
                 <div className="w-full max-w-4xl space-y-4">
                     {filteredResources.map((resource) => (
                         <Card key={resource.id} className="hover:shadow-md transition-shadow">
@@ -328,10 +353,10 @@ export default function LibraryPage() {
                             </CardContent>
                             <CardFooter className="flex justify-between items-center">
                                 <div className="flex gap-1 items-center">
-                                    <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)} disabled={resource.id.startsWith('ai-')}>
+                                    <Button variant="ghost" size="sm" onClick={() => handleLike(resource.id)} disabled={resource.id.startsWith('ai-') || !user}>
                                         <ThumbsUp className="mr-2 h-4 w-4" /> {resource.likes || 0}
                                     </Button>
-                                    <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)} disabled={resource.id.startsWith('ai-')}>
+                                    <Button variant="ghost" size="sm" onClick={() => setCommentingResource(resource)} disabled={resource.id.startsWith('ai-') || !user}>
                                         <MessageCircle className="mr-2 h-4 w-4" /> Comment
                                     </Button>
                                     <Button variant="ghost" size="sm" onClick={() => handleShare(resource)}>
@@ -342,6 +367,8 @@ export default function LibraryPage() {
                                     <Badge variant="outline">{resource.difficulty}</Badge>
                                     {resource.type === 'Document' && resource.fileDataUrl ? (
                                         <Button onClick={() => handleDownload(resource)} variant="default" size="sm"><Download className="mr-2 h-4 w-4"/>Download</Button>
+                                    ) : resource.type === 'Blog' ? (
+                                        <Button onClick={() => setViewingResource(resource)} variant="default" size="sm">Read Blog</Button>
                                     ) : resource.link ? (
                                         <Button asChild variant="default" size="sm">
                                             <Link href={resource.link} target="_blank" rel="noopener noreferrer">Go to Resource</Link>
@@ -356,7 +383,7 @@ export default function LibraryPage() {
              {!isLoading && user && queryTerm && filteredResources.length === 0 && (
                 <p className="text-center text-muted-foreground mt-8">No resources found for your query "{queryTerm}".</p>
              )}
-             {!isLoading && user && !queryTerm && filteredResources.length === 0 && (
+             {!isLoading && user && !queryTerm && allResources.length === 0 && (
                  <CardFooter className="justify-center">
                     <p className="text-xs text-muted-foreground">
                        The library is empty. Contribute a resource to get started!

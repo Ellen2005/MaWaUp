@@ -1,10 +1,95 @@
-'use client'; // <-- Add 'use client'
+'use client';
 
+import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, BrainCircuit, CalendarDays, Sparkles, Loader2 } from "lucide-react";
+import { ArrowRight, BrainCircuit, CalendarDays, Sparkles, Loader2, CheckCircle, Upload, BookOpen } from "lucide-react";
 import Link from "next/link";
-import { useUser } from "@/firebase";
+import { useUser, useCollection, useFirestore } from "@/firebase";
+import { collection, query, orderBy, limit, Timestamp } from "firebase/firestore";
+import { formatDistanceToNow } from 'date-fns';
+
+type Event = { id: string, title: string, date: Timestamp, type: 'event' };
+type QuizResult = { id: string, topic: string, score: number, createdAt: Timestamp, type: 'quiz' };
+type VaultFile = { id: string, name: string, createdAt: Timestamp, type: 'vault' };
+
+type ActivityItem = {
+    id: string;
+    type: 'event' | 'quiz' | 'vault';
+    title: string;
+    description: string;
+    timestamp: Timestamp;
+    icon: React.ReactNode;
+};
+
+function RecentActivity() {
+    const { user } = useUser();
+    const firestore = useFirestore();
+
+    const eventsQuery = useMemo(() => user && firestore ? query(collection(firestore, `users/${user.uid}/events`), orderBy("date", "desc"), limit(3)) : null, [user, firestore]);
+    const quizzesQuery = useMemo(() => user && firestore ? query(collection(firestore, `users/${user.uid}/quizResults`), orderBy("createdAt", "desc"), limit(3)) : null, [user, firestore]);
+    const vaultQuery = useMemo(() => user && firestore ? query(collection(firestore, `users/${user.uid}/vaultFiles`), orderBy("createdAt", "desc"), limit(3)) : null, [user, firestore]);
+
+    const { data: events, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: quizzes, isLoading: quizzesLoading } = useCollection(quizzesQuery);
+    const { data: vaultFiles, isLoading: vaultLoading } = useCollection(vaultQuery);
+
+    const combinedActivity: ActivityItem[] = useMemo(() => {
+        const activities: ActivityItem[] = [];
+
+        events?.forEach(item => activities.push({
+            id: item.id,
+            type: 'event',
+            title: `Scheduled: ${item.title}`,
+            description: `For ${item.date.toDate().toLocaleDateString()}`,
+            timestamp: item.date,
+            icon: <CalendarDays className="text-yellow-600 dark:text-yellow-400" />
+        }));
+
+        quizzes?.forEach(item => activities.push({
+            id: item.id,
+            type: 'quiz',
+            title: `Completed quiz on "${item.topic}"`,
+            description: `Scored ${item.score}%`,
+            timestamp: item.createdAt,
+            icon: <CheckCircle className="text-green-600 dark:text-green-400" />
+        }));
+
+        vaultFiles?.forEach(item => activities.push({
+            id: item.id,
+            type: 'vault',
+            title: `Uploaded: ${item.name}`,
+            description: 'Added to Knowledge Vault',
+            timestamp: item.createdAt,
+            icon: <Upload className="text-blue-600 dark:text-blue-400" />
+        }));
+        
+        return activities.sort((a, b) => b.timestamp.toMillis() - a.timestamp.toMillis()).slice(0, 3);
+
+    }, [events, quizzes, vaultFiles]);
+    
+    if (eventsLoading || quizzesLoading || vaultLoading) {
+        return <div className="flex justify-center items-center h-24"><Loader2 className="animate-spin" /></div>;
+    }
+
+    if (combinedActivity.length === 0) {
+        return <p className="text-sm text-muted-foreground text-center py-8">No recent activity. Try taking a quiz or adding an event to your planner!</p>
+    }
+
+    return (
+        <ul className="space-y-4 text-sm">
+            {combinedActivity.map(item => (
+                <li key={item.id} className="flex items-center">
+                    <div className="bg-muted p-2 rounded-full mr-3">{item.icon}</div>
+                    <div>
+                        <p>{item.title}</p>
+                        <p className="text-xs text-muted-foreground">{item.description} - {formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true })}</p>
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 export default function Dashboard() {
   const { user, isLoading } = useUser();
@@ -27,12 +112,7 @@ export default function Dashboard() {
               <CardDescription className="text-primary-foreground/80 mt-2">Ready to master your way up? Here's what you can do today.</CardDescription>
             </div>
             <div className="hidden sm:block opacity-80">
-              <svg width="80" height="80" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="40" height="40" rx="20" fill="hsl(var(--accent))"/>
-                <rect x="10" y="16" width="6" height="8" rx="3" fill="hsl(var(--primary))"/>
-                <rect x="24" y="16" width="6" height="8" rx="3" fill="hsl(var(--primary))"/>
-                <path d="M14 28C14 26.8954 16.6863 26 20 26C23.3137 26 26 26.8954 26 28" stroke="hsl(var(--primary))" strokeWidth="2" strokeLinecap="round"/>
-              </svg>
+              <BookOpen className="h-20 w-20 text-primary-foreground/30" />
             </div>
           </div>
         </CardHeader>
@@ -49,7 +129,7 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">You have 3 upcoming deadlines this week. Stay organized and on top of your tasks.</p>
+            <p className="text-muted-foreground">Organize your schedule, track deadlines, and plan your study sessions.</p>
             <Button asChild variant="link" className="px-0 mt-4 text-primary font-semibold">
               <Link href="/planner">Go to Planner <ArrowRight className="ml-2 h-4 w-4" /></Link>
             </Button>
@@ -104,42 +184,14 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-4 text-sm">
-              <li className="flex items-center">
-                <div className="bg-green-100 dark:bg-green-900/50 p-2 rounded-full mr-3"><span className="text-green-600 dark:text-green-400">✓</span></div>
-                <div>Completed quiz on "Calculus" - <span className="font-semibold text-primary">85%</span></div>
-              </li>
-              <li className="flex items-center">
-                <div className="bg-blue-100 dark:bg-blue-900/50 p-2 rounded-full mr-3"><span className="text-blue-600 dark:text-blue-400">＋</span></div>
-                <div>Added new notes on "Linear Algebra"</div>
-              </li>
-              <li className="flex items-center">
-                <div className="bg-yellow-100 dark:bg-yellow-900/50 p-2 rounded-full mr-3"><span className="text-yellow-600 dark:text-yellow-400">!</span></div>
-                <div>Scheduled study session for "Physics"</div>
-              </li>
-            </ul>
+            {user ? <RecentActivity /> : <p className="text-sm text-muted-foreground">Log in to see your recent activity.</p>}
           </CardContent>
-        </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle>Your Progress</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground mb-4">You are doing great! Keep up the momentum.</p>
-                <div className="w-full bg-muted rounded-full h-2.5">
-                    <div className="bg-primary h-2.5 rounded-full" style={{width: '75%'}}></div>
-                </div>
-                <div className="flex justify-between text-sm text-muted-foreground mt-2">
-                    <span>Weekly Goal</span>
-                    <span className="font-semibold">75% complete</span>
-                </div>
-            </CardContent>
         </Card>
       </div>
     </div>

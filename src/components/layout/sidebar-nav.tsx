@@ -19,6 +19,7 @@ import {
   LayoutDashboard,
   Library,
   LogOut,
+  Mail,
   MessageSquare,
   Settings,
   Sparkles,
@@ -40,6 +41,7 @@ const navItems = [
   { href: '/library', label: 'Resource Library', icon: Library },
   { href: '/analytics', label: 'Progress Analytics', icon: AreaChart },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/inbox', label: 'Inbox', icon: Mail },
   { href: '/focus', label: 'Focus Zone', icon: Zap },
 ];
 

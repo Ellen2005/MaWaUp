@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 // Schemas for different question types
 const MultipleChoiceQuestionSchema = z.object({
@@ -39,6 +39,21 @@ const FillInTheBlankQuestionSchema = z.object({
   explanation: z.string().describe('A concise explanation of the concept.'),
 });
 
+const CalculationQuestionSchema = z.object({
+    type: z.literal('calculation'),
+    question: z.string().describe('A problem that requires a numerical or mathematical answer.'),
+    correctAnswer: z.string().describe('The precise numerical or formulaic answer.'),
+    explanation: z.string().describe('A step-by-step breakdown of how to arrive at the correct answer.'),
+});
+
+const ReadingComprehensionQuestionSchema = z.object({
+    type: z.literal('reading-comprehension'),
+    context: z.string().describe('A passage of text that the question is based on.'),
+    question: z.string().describe('A question about the provided context passage.'),
+    correctAnswer: z.string().describe('The answer to the question, which can be found in or inferred from the context.'),
+    explanation: z.string().describe('An explanation of why the answer is correct, often citing the relevant part of the passage.'),
+});
+
 
 // Union schema for any question type
 const QuizQuestionSchema = z.union([
@@ -46,6 +61,8 @@ const QuizQuestionSchema = z.union([
   ShortAnswerQuestionSchema,
   EssayQuestionSchema,
   FillInTheBlankQuestionSchema,
+  CalculationQuestionSchema,
+  ReadingComprehensionQuestionSchema,
 ]);
 
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
@@ -72,7 +89,7 @@ const DynamicQuizGenerateInputSchema = z
       .default('medium')
       .describe('The difficulty level of the quiz questions.'),
     questionTypes: z
-      .array(z.enum(['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank']))
+      .array(z.enum(['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank', 'calculation', 'reading-comprehension']))
       .min(1)
       .describe('The desired types of questions for the quiz.'),
      quizMode: z.enum(['quiz', 'exam-prep']).default('quiz').describe('The mode of the quiz, affecting timer and potentially strictness.')
@@ -125,6 +142,8 @@ For each question, adhere to the following structure based on its type:
 - **short-answer:** Provide a question that requires a brief written response, a model correct answer, and an explanation.
 - **essay:** Provide an open-ended prompt and detailed guidance on what a comprehensive answer should include.
 - **fill-in-the-blank:** Provide a sentence with '____' as the placeholder for the blank, the correct answer, and an explanation.
+- **calculation:** Provide a problem requiring a numerical answer, the correct answer, and a step-by-step explanation.
+- **reading-comprehension:** Provide a context passage (a paragraph or two), a question about that passage, the correct answer, and an explanation referencing the passage.
 
 Output the quiz as a JSON array of objects. Ensure the output is valid JSON and strictly follows the provided schema for each question type.`,
 });

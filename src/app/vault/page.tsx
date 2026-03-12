@@ -19,6 +19,7 @@ type FirestoreVaultFile = {
     type: string;
     size: number;
     createdAt: Timestamp;
+    fileDataUrl: string;
 };
 
 type DisplayFile = Omit<FirestoreVaultFile, 'size' | 'createdAt'> & {
@@ -60,29 +61,44 @@ export default function VaultPage() {
         if (!uploadedFiles) return;
 
         setIsUploading(true);
+
         const uploadPromises = Array.from(uploadedFiles).map(file => {
-            const newFile = {
-                name: file.name,
-                type: file.type || 'Unknown',
-                size: file.size,
-                createdAt: serverTimestamp(),
-            };
-            return addDoc(collection(firestore, 'users', user.uid, 'vaultFiles'), newFile);
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async (loadEvent) => {
+                    const fileDataUrl = loadEvent.target?.result as string;
+                    const newFile = {
+                        name: file.name,
+                        type: file.type || 'Unknown',
+                        size: file.size,
+                        createdAt: serverTimestamp(),
+                        fileDataUrl: fileDataUrl
+                    };
+                    try {
+                        await addDoc(collection(firestore, 'users', user.uid, 'vaultFiles'), newFile);
+                        resolve(true);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.onerror = error => reject(error);
+                reader.readAsDataURL(file);
+            });
         });
 
         try {
             await Promise.all(uploadPromises);
             toast({
                 title: 'Upload successful',
-                description: `${uploadedFiles.length} file(s) metadata added to your vault.`,
+                description: `${uploadedFiles.length} file(s) added to your vault.`,
             });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
-        }
-        setIsUploading(false);
-         // Reset file input
-        if(fileInputRef.current) {
-            fileInputRef.current.value = '';
+        } finally {
+            setIsUploading(false);
+            if(fileInputRef.current) {
+                fileInputRef.current.value = '';
+            }
         }
     };
 
@@ -100,6 +116,19 @@ export default function VaultPage() {
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error deleting file', description: error.message });
         }
+    };
+
+    const handleDownload = (file: DisplayFile) => {
+        if (!file.fileDataUrl) {
+            toast({ variant: 'destructive', title: 'Download not available' });
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = file.fileDataUrl;
+        link.download = file.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     };
 
     const filteredFiles = files.filter(file => 
@@ -206,9 +235,9 @@ export default function VaultPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem disabled>
+                                                    <DropdownMenuItem onClick={() => handleDownload(file)}>
                                                         <Download className="mr-2 h-4 w-4" />
-                                                        Download (requires setup)
+                                                        Download
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem className="text-red-500" onClick={() => deleteFile(file.id)}>
                                                         <Trash2 className="mr-2 h-4 w-4" />
@@ -225,7 +254,7 @@ export default function VaultPage() {
                 </CardContent>
                  <CardFooter>
                     <p className="text-xs text-muted-foreground">
-                        Note: This feature stores file metadata only. In a production app, files would be uploaded to a service like Firebase Cloud Storage to enable downloads. See the Support page for more info.
+                        Note: Uploading large files may incur significant Firebase Storage costs in a real-world application. This demo stores file data directly in Firestore, which is not recommended for large files in production.
                     </p>
                 </CardFooter>
             </Card>
