@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { AreaChart, Lightbulb, TrendingUp, Loader2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import Link from 'next/link';
 
 type QuizResult = {
@@ -37,10 +37,22 @@ export default function AnalyticsPage() {
 
     const performanceData: AIAknowledgeGapRecommendInput | null = useMemo(() => {
         if (!quizResults || quizResults.length === 0) return null;
+
+        // Convert Firestore data to plain objects before passing to the AI flow
+        const plainQuizResults = quizResults.map(qr => ({
+            topic: qr.topic,
+            score: qr.score,
+        }));
+        
         // This is a simplified mapping. A real app might have separate assignment scores.
+        const plainAssignmentScores = quizResults.map(qr => ({
+            topic: `${qr.topic} (Assignment)`,
+            score: Math.max(0, qr.score - 5),
+        }));
+
         return {
-            quizResults: quizResults,
-            assignmentScores: quizResults.map(qr => ({...qr, topic: `${qr.topic} (Assignment)`, score: Math.max(0, qr.score - 5) })), // Mocking assignment scores based on quiz scores
+            quizResults: plainQuizResults,
+            assignmentScores: plainAssignmentScores,
         };
     }, [quizResults]);
 
@@ -110,7 +122,7 @@ export default function AnalyticsPage() {
                     <CardContent>
                         <h4 className="font-semibold mb-2">Quiz Scores</h4>
                         {isQuizResultsLoading ? <Loader2 className="animate-spin" /> : 
-                        performanceData && performanceData.quizResults.length > 0 ? (
+                        quizResults && quizResults.length > 0 ? (
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -119,7 +131,7 @@ export default function AnalyticsPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {performanceData.quizResults.map((result, index) => (
+                                    {quizResults.map((result, index) => (
                                         <TableRow key={index}>
                                             <TableCell className="font-medium">{result.topic}</TableCell>
                                             <TableCell>{result.score}%</TableCell>
@@ -163,7 +175,7 @@ export default function AnalyticsPage() {
                         )}
                     </CardContent>
                     <CardFooter>
-                         <Button onClick={handleAnalysis} disabled={isLoading || !performanceData || performanceData.quizResults.length === 0} className="w-full">
+                         <Button onClick={handleAnalysis} disabled={isLoading || !performanceData || (performanceData.quizResults && performanceData.quizResults.length === 0)} className="w-full">
                             {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...</> : "Analyze My Performance"}
                         </Button>
                     </CardFooter>
