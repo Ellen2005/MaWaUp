@@ -36,11 +36,11 @@ export default function AnalyticsPage() {
     const { data: quizResults, isLoading: isQuizResultsLoading } = useCollection<QuizResult>(quizResultsQuery);
 
     const performanceData: AIAknowledgeGapRecommendInput | null = useMemo(() => {
-        if (!quizResults) return null;
+        if (!quizResults || quizResults.length === 0) return null;
         // This is a simplified mapping. A real app might have separate assignment scores.
         return {
             quizResults: quizResults,
-            assignmentScores: quizResults.map(qr => ({...qr, score: Math.max(0, qr.score - 5) })), // Mocking assignment scores based on quiz scores
+            assignmentScores: quizResults.map(qr => ({...qr, topic: `${qr.topic} (Assignment)`, score: Math.max(0, qr.score - 5) })), // Mocking assignment scores based on quiz scores
         };
     }, [quizResults]);
 

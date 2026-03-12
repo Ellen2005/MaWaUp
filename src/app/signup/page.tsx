@@ -33,17 +33,18 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
+      // Update the user's profile in Firebase Auth
       await updateProfile(user, { displayName: name });
 
-      // Create a document in the 'users' collection
+      // Create a document for the user in the 'users' collection
       await setDoc(doc(firestore, "users", user.uid), {
           name: name,
           email: user.email,
       });
 
-      // Create a document that maps the email to the UID for invites
-      // This is a secure way to look up users by email without exposing the entire users collection
-      await setDoc(doc(firestore, "usersByEmail", user.email!.toLowerCase()), {
+      // Create the essential email-to-UID lookup document
+      const userEmail = user.email!.toLowerCase();
+      await setDoc(doc(firestore, "usersByEmail", userEmail), {
           uid: user.uid,
       });
       
