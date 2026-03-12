@@ -1,223 +1,254 @@
 'use client';
 
-import { useState, useMemo, FormEvent } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
-import { CalendarDays, Plus, Trash2, Loader2 } from "lucide-react";
-import { Calendar } from '@/components/ui/calendar';
+import { useState, useMemo, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { isSameDay, format, startOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { PlusCircle, BookOpen, PenSquare, TestTube, Trash2, Loader2, CalendarDays } from 'lucide-react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, Timestamp, query, deleteDoc, doc } from 'firebase/firestore';
 import Link from 'next/link';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 type EventType = 'assignment' | 'exam' | 'study';
 
 type Event = {
-    id: string;
-    date: Date;
-    title: string;
-    type: EventType;
+  id: string;
+  title: string;
+  date: Timestamp;
+  type: EventType;
 };
 
-type FirestoreEvent = Omit<Event, 'date' | 'id'> & {
-    id: string;
-    date: Timestamp;
+const eventTypeIcons: Record<EventType, React.ReactNode> = {
+  assignment: <PenSquare className="h-4 w-4 text-blue-500" />,
+  exam: <TestTube className="h-4 w-4 text-red-500" />,
+  study: <BookOpen className="h-4 w-4 text-green-500" />,
+};
+
+function AddEventDialog({ isOpen, onOpenChange, selectedDate, onEventAdd }: { isOpen: boolean, onOpenChange: (open: boolean) => void, selectedDate: Date, onEventAdd: () => void }) {
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [title, setTitle] = useState('');
+    const [type, setType] = useState<EventType>('assignment');
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleSubmit = async () => {
+        if (!title.trim()) {
+            toast({ variant: 'destructive', title: 'Title is required' });
+            return;
+        }
+        if (!user || !firestore) return;
+        
+        setIsLoading(true);
+        const eventData = {
+            title,
+            type,
+            date: Timestamp.fromDate(selectedDate),
+            createdAt: serverTimestamp(),
+        };
+        const eventsCollectionRef = collection(firestore, 'users', user.uid, 'events');
+        
+        try {
+            await addDoc(eventsCollectionRef, eventData);
+            toast({ title: 'Event added successfully!' });
+            onEventAdd();
+            onOpenChange(false);
+            setTitle('');
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Failed to add event', description: error.message });
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: eventsCollectionRef.path,
+                operation: 'create',
+                requestResourceData: eventData,
+            }));
+        }
+        setIsLoading(false);
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add New Event for {format(selectedDate, 'PPP')}</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="title">Event Title</Label>
+                        <Input id="title" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g., Biology Midterm" />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="type">Event Type</Label>
+                        <Select value={type} onValueChange={(value: EventType) => setType(value)}>
+                            <SelectTrigger>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="assignment">Assignment</SelectItem>
+                                <SelectItem value="exam">Exam</SelectItem>
+                                <SelectItem value="study">Study Session</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSubmit} disabled={isLoading}>
+                         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Add Event
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
-const eventTypeStyles: Record<EventType, { bg: string, text: string, border: string }> = {
-    assignment: { bg: 'bg-blue-100 dark:bg-blue-900/50', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-500' },
-    exam: { bg: 'bg-red-100 dark:bg-red-900/50', text: 'text-red-700 dark:text-red-300', border: 'border-red-500' },
-    study: { bg: 'bg-green-100 dark:bg-green-900/50', text: 'text-green-700 dark:text-green-300', border: 'border-green-500' }
-};
-
 export default function PlannerPage() {
-    const { user, isLoading: userLoading } = useUser();
+    const { user, isLoading: isUserLoading } = useUser();
     const firestore = useFirestore();
-
-    const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
     const { toast } = useToast();
-
-    const [newEventTitle, setNewEventTitle] = useState('');
-    const [newEventType, setNewEventType] = useState<EventType>('assignment');
+    const [date, setDate] = useState<Date | undefined>(new Date());
+    const [isAddEventOpen, setIsAddEventOpen] = useState(false);
 
     const eventsQuery = useMemo(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'users', user.uid, 'events'), orderBy('date', 'asc'));
+        return query(collection(firestore, 'users', user.uid, 'events'));
     }, [user, firestore]);
 
-    const { data: firestoreEvents, isLoading: eventsLoading } = useCollection<FirestoreEvent>(eventsQuery);
+    const { data: allEvents, isLoading: isEventsLoading } = useCollection<Event>(eventsQuery);
 
-    const events: Event[] = useMemo(() => {
-        if (!firestoreEvents) return [];
-        return firestoreEvents.map(event => ({
-            ...event,
-            date: event.date.toDate(),
-        }));
-    }, [firestoreEvents]);
+    const eventsByDate = useMemo(() => {
+        const grouped: { [key: string]: Event[] } = {};
+        allEvents?.forEach(event => {
+            const eventDate = event.date.toDate();
+            const dayKey = format(eventDate, 'yyyy-MM-dd');
+            if (!grouped[dayKey]) {
+                grouped[dayKey] = [];
+            }
+            grouped[dayKey].push(event);
+        });
+        return grouped;
+    }, [allEvents]);
+
+    const selectedDayEvents = date ? eventsByDate[format(date, 'yyyy-MM-dd')] || [] : [];
     
-    const handleAddEvent = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!newEventTitle.trim() || !selectedDate) {
-            toast({
-                variant: 'destructive',
-                title: 'Missing information',
-                description: 'Please select a date and provide a title for the event.',
-            });
-            return;
-        }
-
-        if (!user || !firestore) {
-            toast({ variant: 'destructive', title: 'You must be logged in to add an event.' });
-            return;
-        }
-
-        const newEvent = {
-            title: newEventTitle,
-            date: Timestamp.fromDate(startOfDay(selectedDate)),
-            type: newEventType,
-        };
-        try {
-            await addDoc(collection(firestore, 'users', user.uid, 'events'), newEvent);
-            setNewEventTitle('');
-            toast({
-                title: 'Event added!',
-                description: `Successfully scheduled "${newEvent.title}".`,
-            });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        }
-    };
-
-    const handleDeleteEvent = async (id: string) => {
+    const handleDeleteEvent = async (eventId: string) => {
         if (!user || !firestore) return;
+        const eventDocRef = doc(firestore, 'users', user.uid, 'events', eventId);
         try {
-            await deleteDoc(doc(firestore, 'users', user.uid, 'events', id));
-            toast({
-                title: 'Event removed',
-            });
+            await deleteDoc(eventDocRef);
+            toast({ title: 'Event deleted.' });
         } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Error', description: error.message });
+            toast({ variant: 'destructive', title: 'Failed to delete event', description: error.message });
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: eventDocRef.path,
+                operation: 'delete',
+            }));
         }
-    };
+    }
+    
+    if (isUserLoading) {
+        return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin"/></div>
+    }
 
-    const eventsForSelectedDay = useMemo(() => {
-        return selectedDate ? events.filter(event => isSameDay(event.date, selectedDate)) : [];
-    }, [events, selectedDate]);
+    if (!user) {
+        return (
+            <div className="flex h-full w-full items-center justify-center">
+                 <Card className="max-w-md text-center">
+                     <CardHeader>
+                        <CardTitle>Plan Your Success</CardTitle>
+                     </CardHeader>
+                    <CardContent>
+                        <p>Log in to manage your academic calendar and never miss a deadline.</p>
+                        <Button asChild className="mt-4"><Link href="/login">Log In</Link></Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
 
     return (
         <div className="container mx-auto p-4">
+             <AddEventDialog 
+                isOpen={isAddEventOpen}
+                onOpenChange={setIsAddEventOpen}
+                selectedDate={date || new Date()}
+                onEventAdd={() => {}} // The hook will refetch automatically
+            />
             <div className="text-center mb-8">
                 <CalendarDays className="h-16 w-16 text-primary mx-auto mb-4" />
                 <h1 className="text-4xl font-bold tracking-tight">Academic Planner</h1>
                 <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-                    Organize your tasks, deadlines, and study sessions with ease.
+                    Organize your assignments, exams, and study sessions all in one place.
                 </p>
             </div>
-            
-            {userLoading ? (
-                <div className="flex justify-center items-center py-16"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>
-            ) : !user ? (
-                 <Card className="max-w-lg mx-auto">
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-[1fr_400px] gap-8">
+                <Card className="flex justify-center items-center p-2">
+                    <Calendar
+                        mode="single"
+                        selected={date}
+                        onSelect={setDate}
+                        className="p-0"
+                        modifiers={{
+                            hasEvent: Object.keys(eventsByDate).map(dateStr => new Date(dateStr))
+                        }}
+                        modifiersClassNames={{
+                            hasEvent: 'bg-primary/20 rounded-full'
+                        }}
+                    />
+                </Card>
+
+                <Card>
                     <CardHeader>
-                        <CardTitle>Log in to get started</CardTitle>
-                        <CardDescription>Your planner events will be saved to your account.</CardDescription>
+                        <div className="flex justify-between items-center">
+                             <div>
+                                <CardTitle>Events for {date ? format(date, 'PPP') : 'Today'}</CardTitle>
+                                <CardDescription>Your schedule for the selected day.</CardDescription>
+                            </div>
+                             <Button size="icon" onClick={() => setIsAddEventOpen(true)} disabled={!date}>
+                                <PlusCircle className="h-4 w-4"/>
+                            </Button>
+                        </div>
                     </CardHeader>
                     <CardContent>
-                        <Button asChild className="w-full">
-                            <Link href="/login">Log In or Sign Up</Link>
-                        </Button>
+                        {isEventsLoading ? (
+                            <div className="flex justify-center items-center h-40">
+                                <Loader2 className="animate-spin" />
+                            </div>
+                        ) : selectedDayEvents.length > 0 ? (
+                            <ul className="space-y-3">
+                                {selectedDayEvents.sort((a,b) => a.date.toMillis() - b.date.toMillis()).map(event => (
+                                    <li key={event.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                                        <div className="flex items-center gap-3">
+                                            {eventTypeIcons[event.type]}
+                                            <div>
+                                                <p className="font-semibold">{event.title}</p>
+                                                <p className="text-sm capitalize text-muted-foreground">{event.type}</p>
+                                            </div>
+                                        </div>
+                                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteEvent(event.id)}>
+                                            <Trash2 className="h-4 w-4 text-red-500"/>
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <div className="text-center py-10">
+                                <p className="text-muted-foreground">No events scheduled for this day.</p>
+                                <Button variant="link" onClick={() => setIsAddEventOpen(true)} disabled={!date}>Add an event</Button>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
-            ) : (
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-                    <Card className="lg:col-span-2">
-                        <CardHeader>
-                            <CardTitle>Calendar</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex justify-center">
-                            <Calendar
-                                mode="single"
-                                selected={selectedDate}
-                                onSelect={setSelectedDate}
-                                className="p-0 rounded-md border"
-                                modifiers={{
-                                    hasEvent: events.map(e => e.date),
-                                }}
-                                modifiersStyles={{
-                                    hasEvent: {
-                                        fontWeight: 'bold',
-                                        textDecoration: 'underline',
-                                        textDecorationColor: 'hsl(var(--primary))',
-                                    }
-                                }}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    <div className="space-y-6">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Add Event for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <form onSubmit={handleAddEvent} className="space-y-4">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="event-title">Title</Label>
-                                        <Input id="event-title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} placeholder="e.g., Chapter 5 revision" />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="event-type">Type</Label>
-                                        <Select value={newEventType} onValueChange={(v: EventType) => setNewEventType(v)}>
-                                            <SelectTrigger id="event-type"><SelectValue/></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="assignment">Assignment</SelectItem>
-                                                <SelectItem value="exam">Exam</SelectItem>
-                                                <SelectItem value="study">Study Session</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <Button type="submit" className="w-full" disabled={!selectedDate}>
-                                        <Plus className="h-4 w-4 mr-2" />
-                                        Add Event
-                                    </Button>
-                                </form>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                            <CardTitle>Schedule</CardTitle>
-                            <CardDescription>Events for {selectedDate ? format(selectedDate, 'PPP') : 'selected date'}</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {eventsLoading ? (
-                                    <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                ) : eventsForSelectedDay.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {eventsForSelectedDay.map(event => (
-                                            <li key={event.id} className={`flex items-center justify-between p-3 rounded-lg ${eventTypeStyles[event.type].bg} ${eventTypeStyles[event.type].text}`}>
-                                                <div className="flex items-center gap-3">
-                                                    <div className={`w-1.5 h-full rounded-full ${eventTypeStyles[event.type].border.replace('border-', 'bg-')}`}></div>
-                                                    <span className="font-medium">{event.title}</span>
-                                                </div>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-current" onClick={() => handleDeleteEvent(event.id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-muted-foreground text-center py-8">No events for this day.</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                </div>
-            )}
+            </div>
         </div>
     );
 }

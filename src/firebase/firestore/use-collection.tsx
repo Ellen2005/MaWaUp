@@ -16,6 +16,9 @@ export function useCollection<T extends DocumentData>(query: Query<T> | null) {
         return;
     }
     
+    // Extract the collection path from the query
+    const path = (query as any)._query?.path?.segments?.join('/') ?? 'unknown collection';
+    
     setIsLoading(true);
     const unsubscribe = onSnapshot(
       query,
@@ -27,8 +30,9 @@ export function useCollection<T extends DocumentData>(query: Query<T> | null) {
       (err) => {
         setError(err);
         setIsLoading(false);
+        console.error(`Firestore permission denied on: ${path}`); // 👈 now you'll see the real path
         errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: 'unknown collection', // This is hard to get from a generic query
+            path,
             operation: 'list',
         }));
       }
