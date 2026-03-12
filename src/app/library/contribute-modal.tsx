@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Upload, Link as LinkIcon, Edit, Video } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export type ResourceType = 'Document' | 'Video Lecture' | 'Course Link' | 'Blog';
 
@@ -41,6 +42,7 @@ export function ContributeModal({ isOpen, onOpenChange, onContribute }: Contribu
     const [activeTab, setActiveTab] = useState<ResourceType>('Document');
     const [resource, setResource] = useState<Resource>(initialResourceState);
     const [fileName, setFileName] = useState('');
+    const { toast } = useToast();
 
     const handleInputChange = (field: keyof Resource, value: string | File) => {
         setResource(prev => ({...prev, [field]: value}));
@@ -49,6 +51,14 @@ export function ContributeModal({ isOpen, onOpenChange, onContribute }: Contribu
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
+            if (file.size > 10 * 1024 * 1024) { // 10MB limit
+                toast({
+                    variant: "destructive",
+                    title: "File too large",
+                    description: "Please upload a file smaller than 10MB.",
+                });
+                return;
+            }
             handleInputChange('file', file);
             setFileName(file.name);
         }
@@ -99,6 +109,7 @@ export function ContributeModal({ isOpen, onOpenChange, onContribute }: Contribu
                         <Button variant="outline" onClick={() => document.getElementById('file-upload-modal')?.click()} className="w-full justify-start gap-2">
                             <Upload className="h-4 w-4" /> {fileName || 'Select a file from your device'}
                         </Button>
+                        <p className="text-xs text-muted-foreground">Max file size: 10MB.</p>
                     </TabsContent>
                     <TabsContent value="Video Lecture" className="space-y-4">
                         <Label htmlFor="video-link">Video Link</Label>

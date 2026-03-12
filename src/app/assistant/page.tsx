@@ -70,7 +70,7 @@ function FileUploadArea({ onFileChange, onCameraClick, fileName }: { onFileChang
                     <Camera className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Supported formats: PDF, TXT, PNG, JPG. You can also upload from your Knowledge Vault.</p>
+            <p className="text-xs text-muted-foreground mt-1">Supported formats: PDF, TXT, PNG, JPG. Max file size: 10MB.</p>
         </div>
     )
 }
@@ -123,6 +123,14 @@ function SummarizeAndExplainTab() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+        toast({
+            variant: "destructive",
+            title: "File too large",
+            description: "Please upload a file smaller than 10MB.",
+        });
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setMediaContent(loadEvent.target?.result as string);
@@ -477,6 +485,14 @@ function FlashcardGeneratorTab() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+        toast({
+            variant: "destructive",
+            title: "File too large",
+            description: "Please upload a file smaller than 10MB.",
+        });
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (loadEvent) => setMediaContent(loadEvent.target?.result as string);
       reader.readAsDataURL(file);
@@ -612,15 +628,18 @@ function ChatbotTab() {
         setChatState(prev => {
             const newChats = { ...prev.chats };
             const currentChat = newChats[prev.activeChatId!];
-            currentChat.messages = [...currentChat.messages, userMessage];
+            const updatedMessages = [...currentChat.messages, userMessage];
+            newChats[prev.activeChatId!] = { ...currentChat, messages: updatedMessages };
             return { ...prev, chats: newChats };
         });
         
         setIsLoading(true);
 
         try {
-            // The AI flow expects the history *before* the user's new message.
-            const historyForAI = activeChat.messages;
+            // The AI flow expects the history including the user's new message to provide context
+            const currentChat = chatState.chats[chatState.activeChatId!];
+            const historyForAI = [...currentChat.messages, userMessage];
+
             const result = await mawaChatbot({ history: historyForAI, message: input });
             const modelMessage: Message = { role: 'model', content: result.response };
             

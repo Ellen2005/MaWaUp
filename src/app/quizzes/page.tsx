@@ -50,6 +50,14 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+        toast({
+            variant: "destructive",
+            title: "File too large",
+            description: "Please upload a file smaller than 10MB.",
+        });
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setConfig(prev => ({ ...prev, studyMaterial: loadEvent.target?.result as string }));
@@ -127,6 +135,7 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
           <Button variant="outline" onClick={() => document.getElementById('file-upload')?.click()} className="w-full justify-start gap-2">
             <Upload className="h-4 w-4" /> {fileName || 'Upload a file'}
           </Button>
+          <p className="text-xs text-muted-foreground">Max file size: 10MB.</p>
         </div>
         <div className="space-y-4">
           <div className="space-y-2">

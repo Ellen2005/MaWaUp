@@ -63,6 +63,14 @@ export default function VaultPage() {
         setIsUploading(true);
 
         const uploadPromises = Array.from(uploadedFiles).map(file => {
+            if (file.size > 10 * 1024 * 1024) { // 10MB limit
+                toast({
+                    variant: "destructive",
+                    title: "File too large",
+                    description: `${file.name} is larger than 10MB.`,
+                });
+                return Promise.reject(new Error('File too large'));
+            }
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = async (loadEvent) => {
@@ -93,7 +101,9 @@ export default function VaultPage() {
                 description: `${uploadedFiles.length} file(s) added to your vault.`,
             });
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
+            if (error.message !== 'File too large') {
+                toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
+            }
         } finally {
             setIsUploading(false);
             if(fileInputRef.current) {
@@ -254,7 +264,7 @@ export default function VaultPage() {
                 </CardContent>
                  <CardFooter>
                     <p className="text-xs text-muted-foreground">
-                        Note: Uploading large files may incur significant Firebase Storage costs in a real-world application. This demo stores file data directly in Firestore, which is not recommended for large files in production.
+                        Max file size: 10MB. Note: This demo stores file data directly in Firestore, which is not recommended for large files in production environments.
                     </p>
                 </CardFooter>
             </Card>
