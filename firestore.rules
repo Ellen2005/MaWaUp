@@ -12,8 +12,8 @@ service cloud.firestore {
       allow write: if isLoggedIn() && request.auth.uid == userId;
 
       // This single rule covers all user-owned subcollections like courses, goals, vaultFiles, etc.
-      // It allows a user to read and write documents in any of their own subcollections.
-      match /{subcollection}/{docId} {
+      // It allows a user to read and write documents in any of their own subcollections recursively.
+      match /{documents=**} {
         allow read, write: if isLoggedIn() && request.auth.uid == userId;
       }
     }
