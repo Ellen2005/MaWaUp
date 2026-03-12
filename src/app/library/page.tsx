@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { aiResourceFinderSearch, AiResourceFinderSearchOutput } from '@/ai/flows/ai-resource-finder-search';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -42,7 +41,7 @@ type FirestoreResource = {
     authorName: string;
     createdAt: Timestamp;
     likes: number;
-    fileDataUrl?: string; 
+    fileDataUrl?: string;
     fileName?: string;
     content?: string;
 };
@@ -72,20 +71,16 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
             toast({ variant: 'destructive', title: 'Cannot post comment', description: 'You must be logged in and provide text.' });
             return;
         }
-        
-        const commentData = {
-            authorId: user.uid,
-            authorName: user.displayName || 'Anonymous',
-            text: newComment,
-            createdAt: serverTimestamp(),
-        };
-
         try {
-            await addDoc(collection(firestore, 'resources', resource.id, 'comments'), commentData);
+            await addDoc(collection(firestore, 'resources', resource.id, 'comments'), {
+                authorId: user.uid,
+                authorName: user.displayName || 'Anonymous',
+                text: newComment,
+                createdAt: serverTimestamp(),
+            });
             setNewComment('');
         } catch (error: any) {
-            console.error("Error adding comment: ", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your comment.'});
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your comment.' });
         }
     };
 
@@ -103,9 +98,7 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
                         <div className="space-y-4">
                             {comments && comments.map(comment => (
                                 <div key={comment.id} className="flex items-start gap-3">
-                                    <Avatar>
-                                        <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
-                                    </Avatar>
+                                    <Avatar><AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback></Avatar>
                                     <div>
                                         <p className="font-semibold">{comment.authorName}</p>
                                         <p className="text-sm text-muted-foreground">{comment.text}</p>
@@ -113,7 +106,9 @@ function CommentDialog({ isOpen, onOpenChange, resource, user }: { isOpen: boole
                                     </div>
                                 </div>
                             ))}
-                            {(!comments || comments.length === 0) && <p className="text-muted-foreground text-center py-8">No comments yet. Be the first to share your thoughts!</p>}
+                            {(!comments || comments.length === 0) && (
+                                <p className="text-muted-foreground text-center py-8">No comments yet. Be the first!</p>
+                            )}
                         </div>
                     )}
                 </ScrollArea>
@@ -136,10 +131,8 @@ export default function LibraryPage() {
     const [aiResults, setAiResults] = useState<AiResourceFinderSearchOutput | null>(null);
     const [isAiSearching, setIsAiSearching] = useState(false);
     const [isContributeOpen, setIsContributeOpen] = useState(false);
-    
     const [commentingResource, setCommentingResource] = useState<FirestoreResource | null>(null);
     const [viewingResource, setViewingResource] = useState<FirestoreResource | null>(null);
-    
     const { toast } = useToast();
 
     const resourcesQuery = useMemo(() => {
@@ -148,7 +141,7 @@ export default function LibraryPage() {
     }, [firestore]);
 
     const { data: firestoreResources, isLoading: resourcesLoading } = useCollection<FirestoreResource>(resourcesQuery);
-    
+
     const allResources = useMemo(() => {
         if (!firestoreResources) return [];
         const aiResources = (aiResults?.resources || []).map((res, index) => ({
@@ -161,20 +154,18 @@ export default function LibraryPage() {
         return [...(firestoreResources || []), ...aiResources];
     }, [firestoreResources, aiResults]);
 
-
     const filteredResources = useMemo(() => {
         if (!queryTerm.trim()) return allResources;
-        return allResources.filter(r => 
+        return allResources.filter(r =>
             r.title.toLowerCase().includes(queryTerm.toLowerCase()) ||
             r.subject.toLowerCase().includes(queryTerm.toLowerCase()) ||
             r.description.toLowerCase().includes(queryTerm.toLowerCase())
         );
     }, [allResources, queryTerm]);
-    
 
     const handleSearch = async () => {
         if (!user) {
-            toast({ variant: 'destructive', title: 'Please log in to search.'});
+            toast({ variant: 'destructive', title: 'Please log in to search.' });
             return;
         }
         setIsAiSearching(true);
@@ -193,8 +184,10 @@ export default function LibraryPage() {
             toast({ variant: 'destructive', title: 'Authentication Error', description: 'You must be logged in to contribute.' });
             return;
         }
-    
+
         let fileDataUrl: string | undefined = undefined;
+        let fileName: string | undefined = undefined;
+
         if (newResource.file) {
             fileDataUrl = await new Promise((resolve, reject) => {
                 const reader = new FileReader();
@@ -202,9 +195,11 @@ export default function LibraryPage() {
                 reader.onerror = e => reject(e);
                 reader.readAsDataURL(newResource.file!);
             });
+            fileName = newResource.file.name;
         }
-        
-        const resourceData = {
+
+        // Build resource object and strip out any undefined fields
+        const resourceData: Record<string, any> = {
             title: newResource.title,
             description: newResource.description,
             type: newResource.type,
@@ -214,21 +209,23 @@ export default function LibraryPage() {
             authorName: user.displayName || 'Anonymous',
             createdAt: serverTimestamp(),
             likes: 0,
-            link: newResource.link || '',
-            content: newResource.content || '',
-            fileDataUrl: fileDataUrl,
-            fileName: newResource.file?.name || ''
         };
-    
+
+        // Only add optional fields if they have actual values
+        if (newResource.link) resourceData.link = newResource.link;
+        if (newResource.content) resourceData.content = newResource.content;
+        if (fileDataUrl) resourceData.fileDataUrl = fileDataUrl;
+        if (fileName) resourceData.fileName = fileName;
+
         try {
             await addDoc(collection(firestore, 'resources'), resourceData);
             setIsContributeOpen(false);
             toast({ title: 'Contribution added!', description: `Thank you for adding "${newResource.title}".` });
         } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Contribution failed', description: error.message });
+            toast({ variant: 'destructive', title: 'Contribution failed', description: error.message });
         }
     };
-    
+
     const handleDownload = (resource: FirestoreResource) => {
         if (!resource.fileDataUrl || !resource.fileName) return;
         const a = document.createElement('a');
@@ -241,19 +238,16 @@ export default function LibraryPage() {
 
     const handleLike = async (resourceId: string) => {
         if (!user || !firestore) {
-            toast({ variant: 'destructive', title: 'Please log in to like resources.'});
+            toast({ variant: 'destructive', title: 'Please log in to like resources.' });
             return;
         }
-        const resourceRef = doc(firestore, 'resources', resourceId);
         try {
-            await updateDoc(resourceRef, {
-                likes: increment(1)
-            });
+            await updateDoc(doc(firestore, 'resources', resourceId), { likes: increment(1) });
         } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Failed to like', description: error.message });
+            toast({ variant: 'destructive', title: 'Failed to like', description: error.message });
         }
     };
-    
+
     const handleShare = (resource: FirestoreResource) => {
         const link = resource.link || window.location.href;
         navigator.clipboard.writeText(link);
@@ -271,32 +265,36 @@ export default function LibraryPage() {
                         <CardDescription>Join the community to share and find resources.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button asChild className="w-full">
-                            <Link href="/login">Log In or Sign Up</Link>
-                        </Button>
+                        <Button asChild className="w-full"><Link href="/login">Log In or Sign Up</Link></Button>
                     </CardContent>
                 </Card>
             </div>
         );
     }
-    
+
     return (
         <div className="container mx-auto p-4 flex flex-col items-center">
             <ContributeModal isOpen={isContributeOpen} onOpenChange={setIsContributeOpen} onContribute={handleContribute} />
-            <CommentDialog 
+            <CommentDialog
                 isOpen={!!commentingResource}
                 onOpenChange={() => setCommentingResource(null)}
                 resource={commentingResource}
                 user={user}
             />
-             <Dialog open={!!viewingResource} onOpenChange={() => setViewingResource(null)}>
-                <DialogContent className="max-w-4xl h-[90vh]">
+
+            {/* Blog viewer dialog with scrolling */}
+            <Dialog open={!!viewingResource} onOpenChange={() => setViewingResource(null)}>
+                <DialogContent className="max-w-4xl flex flex-col h-[90vh]">
                     <DialogHeader>
                         <DialogTitle>{viewingResource?.title}</DialogTitle>
-                        <DialogDescription>By {viewingResource?.authorName} on {viewingResource?.createdAt.toDate().toLocaleDateString()}</DialogDescription>
+                        <DialogDescription>
+                            By {viewingResource?.authorName} on {viewingResource?.createdAt.toDate().toLocaleDateString()}
+                        </DialogDescription>
                     </DialogHeader>
-                    <ScrollArea className="prose dark:prose-invert py-4 flex-1">
-                        <div dangerouslySetInnerHTML={{ __html: viewingResource?.content || '' }} />
+                    <ScrollArea className="flex-1 mt-4 pr-4">
+                        <div className="prose dark:prose-invert pb-6 whitespace-pre-wrap">
+                            {viewingResource?.content}
+                        </div>
                     </ScrollArea>
                 </DialogContent>
             </Dialog>
@@ -323,14 +321,12 @@ export default function LibraryPage() {
                     <span className="sr-only">Search</span>
                 </Button>
                 <Button onClick={() => setIsContributeOpen(true)} disabled={!user}>
-                    <PlusCircle className="mr-2 h-4 w-4"/>
+                    <PlusCircle className="mr-2 h-4 w-4" />
                     Contribute
                 </Button>
             </div>
 
-
             {isLoading && <Loader2 className="mt-8 h-10 w-10 animate-spin text-primary" />}
-            
 
             {!isLoading && filteredResources.length > 0 && (
                 <div className="w-full max-w-4xl space-y-4">
@@ -366,7 +362,9 @@ export default function LibraryPage() {
                                 <div className="flex items-center gap-2">
                                     <Badge variant="outline">{resource.difficulty}</Badge>
                                     {resource.type === 'Document' && resource.fileDataUrl ? (
-                                        <Button onClick={() => handleDownload(resource)} variant="default" size="sm"><Download className="mr-2 h-4 w-4"/>Download</Button>
+                                        <Button onClick={() => handleDownload(resource)} variant="default" size="sm">
+                                            <Download className="mr-2 h-4 w-4" />Download
+                                        </Button>
                                     ) : resource.type === 'Blog' ? (
                                         <Button onClick={() => setViewingResource(resource)} variant="default" size="sm">Read Blog</Button>
                                     ) : resource.link ? (
@@ -380,16 +378,12 @@ export default function LibraryPage() {
                     ))}
                 </div>
             )}
-             {!isLoading && user && queryTerm && filteredResources.length === 0 && (
-                <p className="text-center text-muted-foreground mt-8">No resources found for your query "{queryTerm}".</p>
-             )}
-             {!isLoading && user && !queryTerm && allResources.length === 0 && (
-                 <CardFooter className="justify-center">
-                    <p className="text-xs text-muted-foreground">
-                       The library is empty. Contribute a resource to get started!
-                    </p>
-                </CardFooter>
-             )}
+            {!isLoading && user && queryTerm && filteredResources.length === 0 && (
+                <p className="text-center text-muted-foreground mt-8">No resources found for "{queryTerm}".</p>
+            )}
+            {!isLoading && user && !queryTerm && allResources.length === 0 && (
+                <p className="text-xs text-muted-foreground mt-8">The library is empty. Contribute a resource to get started!</p>
+            )}
         </div>
     );
 }

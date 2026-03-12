@@ -12,14 +12,14 @@ import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/comp
 import { mawaAssistantDebate, MawaAssistantDebateInput } from '@/ai/flows/mawa-assistant-debate';
 import { useToast } from '@/hooks/use-toast';
 import {
-  ScreenShare, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
+  Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
   MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
-import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc, deleteDoc } from 'firebase/firestore';
 
 type DebateMessage = {
     role: 'user' | 'model';
@@ -74,6 +74,7 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
     const { data: debateState, isLoading: isDebateLoading } = useDoc<StudyRoomDebate>(debateRef);
     
     const scrollAreaRef = useRef<HTMLDivElement>(null);
+    const isAdmin = user?.uid === room.adminId;
 
     useEffect(() => {
         if (scrollAreaRef.current) {
@@ -135,9 +136,17 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
         }
         setIsLoading(false);
     };
-    
-    const isAdmin = user?.uid === room.adminId;
 
+    const handleEndDebate = async () => {
+        if (!debateRef || !isAdmin) return;
+        try {
+            await deleteDoc(debateRef);
+            toast({ title: 'Debate Ended', description: 'The debate has been cleared. You can now start a new one.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error ending debate.' });
+        }
+    };
+    
     return (
          <Card className="h-full">
             <CardContent className="h-full flex flex-col p-6">
@@ -158,20 +167,26 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
                     </div>
                 ) : (
                     <div className="flex flex-col h-full">
-                        <div className="pb-4 border-b mb-4">
-                            <CardTitle>{debateState.topic}</CardTitle>
-                            <CardDescription>A collaborative debate with MAWA Bot.</CardDescription>
+                        <div className="pb-4 border-b mb-4 flex justify-between items-center">
+                            <div>
+                                <CardTitle>{debateState.topic}</CardTitle>
+                                <CardDescription>A collaborative debate with MAWA Bot.</CardDescription>
+                            </div>
+                             {isAdmin && (
+                                <Button variant="destructive" size="sm" onClick={handleEndDebate}>End Debate</Button>
+                            )}
                         </div>
                         <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
                             <div className="space-y-4">
                                 {debateState.messages.map((message, index) => (
-                                <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                <div key={index} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : 'flex-row'}`}>
                                     {message.role === 'model' && <Avatar className="h-8 w-8 border-2 border-primary"><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar>}
                                     
                                     <div className={`p-3 rounded-lg max-w-[85%] ${message.role === 'user' ? 'bg-muted' : 'bg-primary text-primary-foreground'}`}>
                                         {message.role === 'user' && <p className="text-xs font-bold mb-1">{message.authorName}</p>}
                                         <p className="whitespace-pre-wrap">{message.content}</p>
                                     </div>
+                                    
                                     {message.role === 'user' && <Avatar className="h-8 w-8"><AvatarFallback>{message.authorName?.charAt(0)}</AvatarFallback></Avatar>}
                                 </div>
                                 ))}
@@ -377,8 +392,8 @@ export default function StudyRoomPage() {
                             </Button>
                         </TooltipTrigger><TooltipContent><p>Toggle Camera</p></TooltipContent></Tooltip>
                         <Tooltip><TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" onClick={() => toast({ title: "Screen sharing coming soon!" })}><ScreenShare /></Button>
-                        </TooltipTrigger><TooltipContent><p>Share Screen</p></TooltipContent></Tooltip>
+                            <Button variant="outline" size="icon" onClick={() => toast({ title: "Voice messaging coming soon!" })}><Voicemail /></Button>
+                        </TooltipTrigger><TooltipContent><p>Send Voice Message</p></TooltipContent></Tooltip>
                         <Tooltip><TooltipTrigger asChild>
                             <Link href="/study-rooms">
                                 <Button variant="destructive" size="icon"><PhoneOff /></Button>
@@ -391,7 +406,7 @@ export default function StudyRoomPage() {
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 overflow-hidden">
                 <div className="lg:col-span-3 h-full flex flex-col">
                     <Tabs defaultValue="session" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-5">
+                        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                             <TabsTrigger value="session"><Video className="mr-2 h-4 w-4"/>Session</TabsTrigger>
                             <TabsTrigger value="whiteboard"><FilePenLine className="mr-2 h-4 w-4"/>Whiteboard</TabsTrigger>
                             <TabsTrigger value="notes"><NotebookText className="mr-2 h-4 w-4"/>Notes</TabsTrigger>

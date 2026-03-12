@@ -620,35 +620,37 @@ function ChatbotTab() {
     const activeChat = chatState.activeChatId ? chatState.chats[chatState.activeChatId] : null;
 
     const handleSendMessage = async (input: string) => {
-        if (!input.trim() || !activeChat) return;
+        if (!input.trim() || !chatState.activeChatId) return;
 
         const userMessage: Message = { role: 'user', content: input };
         
-        // Immediately update the UI with the user's message
+        // Use a functional update to ensure we're working with the latest state
         setChatState(prev => {
-            const newChats = { ...prev.chats };
-            const currentChat = newChats[prev.activeChatId!];
-            const updatedMessages = [...currentChat.messages, userMessage];
-            newChats[prev.activeChatId!] = { ...currentChat, messages: updatedMessages };
-            return { ...prev, chats: newChats };
+            const activeChat = prev.chats[prev.activeChatId!];
+            const updatedMessages = [...activeChat.messages, userMessage];
+            const updatedChat = { ...activeChat, messages: updatedMessages };
+            const updatedChats = { ...prev.chats, [prev.activeChatId!]: updatedChat };
+            return { ...prev, chats: updatedChats };
         });
         
         setIsLoading(true);
 
         try {
-            // The AI flow expects the history including the user's new message to provide context
-            const currentChat = chatState.chats[chatState.activeChatId!];
-            const historyForAI = [...currentChat.messages, userMessage];
+            // It's important to get the most up-to-date history for the AI
+            const currentHistory = chatState.chats[chatState.activeChatId!].messages;
+            const historyForAI = [...currentHistory, userMessage];
 
             const result = await mawaChatbot({ history: historyForAI, message: input });
             const modelMessage: Message = { role: 'model', content: result.response };
             
-            // Update the state with the final message list including the bot's response
+            // Use another functional update for the response
             setChatState(prev => {
-                const newChats = { ...prev.chats };
-                const currentChat = newChats[prev.activeChatId!];
-                currentChat.messages = [...currentChat.messages, modelMessage];
-                return { ...prev, chats: newChats };
+                const activeChat = prev.chats[prev.activeChatId!];
+                // Ensure user message is there before adding bot response
+                const finalMessages = [...activeChat.messages, modelMessage];
+                const updatedChat = { ...activeChat, messages: finalMessages };
+                const updatedChats = { ...prev.chats, [prev.activeChatId!]: updatedChat };
+                return { ...prev, chats: updatedChats };
             });
 
         } catch (error) {
@@ -656,10 +658,11 @@ function ChatbotTab() {
             const errorMessage: Message = { role: 'model', content: "Sorry, I'm having trouble connecting. Please try again." };
             
             setChatState(prev => {
-                const newChats = { ...prev.chats };
-                const currentChat = newChats[prev.activeChatId!];
-                currentChat.messages = [...currentChat.messages, errorMessage];
-                return { ...prev, chats: newChats };
+                const activeChat = prev.chats[prev.activeChatId!];
+                const finalMessages = [...activeChat.messages, errorMessage];
+                const updatedChat = { ...activeChat, messages: finalMessages };
+                const updatedChats = { ...prev.chats, [prev.activeChatId!]: updatedChat };
+                return { ...prev, chats: updatedChats };
             });
         } finally {
             setIsLoading(false);
@@ -714,7 +717,7 @@ export default function AssistantPage() {
         </p>
       </div>
       <Tabs defaultValue="chatbot" className="w-full max-w-6xl">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="chatbot"><Bot className="w-4 h-4 mr-2"/>Chatbot</TabsTrigger>
           <TabsTrigger value="summarize"><FileText className="w-4 h-4 mr-2"/>Analyzer</TabsTrigger>
           <TabsTrigger value="solve"><Wand2 className="w-4 h-4 mr-2"/>Solver</TabsTrigger>

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Zap, Play, Pause, RefreshCw } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { Slider } from '@/components/ui/slider';
+import { Badge } from '@/components/ui/badge';
+import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -14,5 +16,346 @@ const timeSettings: Record<TimerMode, number> = {
     longBreak: 15 * 60,
 };
 
-// A simple, royalty-free alarm sound encoded in Base64 to avoid needing a separate file.
-const alarmSound = "data:audio/wav;base64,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MAM4AzgDOAMoAxgC9AKsApwCaAI8AiwCLAIoAjACLAIoAjgCKAI8AjwCJAIUAegByAGcAYgBgAGAAYABgAGAAYABhAGQAZwBqAGwAbgBuAGsAZQBlAGMAZAByAHkAgACHAIgAiwCOAJIAmwCkAKcAswC+AMgA0QDXANgA2ADWANEAzwDKALwAsACjAJQAhgB/AHgAbwBrAGsAcAB2AHcAegB8AH4AgwCKAJUAoACpALUAvQDJAM4AzADLALEAoQCNAH8AbABhAFkASQA8ACcACQD4APIAzgDAALsArQCjAJgAiQB+AHYAcQBvAG8AbwBwAG8AdAB2AHkAfgCFAIsAlgCiAKsAtQC9AMYAygDKAMYAwACyAKMAmwCIAG4AawBmAF8AXQBZAFcAUwBPAEwASwBKAEgARwBHAEcA SABHAEcASABIAEgASABIAEkASgBLAEwATQBOAE8AUABRAFIASwBMAEsASgBHAEUAQwC+ALwAvwC+AL8AvwC/AL8AvwC+ALoAugC5ALkAuAC3ALYAtgCxALEArwCuAKwAqwCpAKkAoQChAJsAmgCLAIsAigCJAIUAhAB/AH8AfgB9AHoAeQB5AHgAdwB3AHQAdAB0AHMAcwByAHIAcQBxAHAAcABwAG8AcwBvAGUAZAAsAAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYA/QD9AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/w-==";
+const modeConfig: Record<TimerMode, { label: string; color: string; bg: string; icon: React.ReactNode; description: string }> = {
+    work: {
+        label: 'Focus',
+        color: 'text-red-500',
+        bg: 'bg-red-500/10 border-red-500/20',
+        icon: <Brain className="h-5 w-5" />,
+        description: 'Time to focus. Eliminate distractions.',
+    },
+    shortBreak: {
+        label: 'Short Break',
+        color: 'text-green-500',
+        bg: 'bg-green-500/10 border-green-500/20',
+        icon: <Coffee className="h-5 w-5" />,
+        description: 'Take a short breather.',
+    },
+    longBreak: {
+        label: 'Long Break',
+        color: 'text-blue-500',
+        bg: 'bg-blue-500/10 border-blue-500/20',
+        icon: <Zap className="h-5 w-5" />,
+        description: 'Great work! Take a longer rest.',
+    },
+};
+
+const ambientSounds = [
+    { id: 'rain', label: '🌧️ Rain', frequency: 200, type: 'noise' as const },
+    { id: 'forest', label: '🌲 Forest', frequency: 150, type: 'noise' as const },
+    { id: 'cafe', label: '☕ Café', frequency: 300, type: 'noise' as const },
+    { id: 'waves', label: '🌊 Waves', frequency: 100, type: 'noise' as const },
+];
+
+function useAmbientSound(volume: number) {
+    const audioCtxRef = useRef<AudioContext | null>(null);
+    const noiseNodeRef = useRef<AudioBufferSourceNode | null>(null);
+    const gainNodeRef = useRef<GainNode | null>(null);
+    const filterRef = useRef<BiquadFilterNode | null>(null);
+    const [activeSound, setActiveSound] = useState<string | null>(null);
+
+    const stopSound = useCallback(() => {
+        if (noiseNodeRef.current) {
+            try { noiseNodeRef.current.stop(); } catch {}
+            noiseNodeRef.current = null;
+        }
+        setActiveSound(null);
+    }, []);
+
+    const playSound = useCallback((soundId: string, frequency: number) => {
+        if (typeof window === 'undefined') return;
+
+        if (activeSound === soundId) {
+            stopSound();
+            return;
+        }
+
+        stopSound();
+
+        if (!audioCtxRef.current) {
+            audioCtxRef.current = new AudioContext();
+        }
+        const ctx = audioCtxRef.current;
+
+        // Generate brown/white noise buffer
+        const bufferSize = ctx.sampleRate * 4;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            // Brown noise
+            lastOut = (lastOut + 0.02 * white) / 1.02;
+            data[i] = lastOut * 3.5;
+        }
+
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = frequency;
+
+        const gain = ctx.createGain();
+        gain.gain.value = volume / 100;
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        source.start();
+
+        noiseNodeRef.current = source;
+        gainNodeRef.current = gain;
+        filterRef.current = filter;
+        setActiveSound(soundId);
+    }, [activeSound, stopSound, volume]);
+
+    useEffect(() => {
+        if (gainNodeRef.current) {
+            gainNodeRef.current.gain.value = volume / 100;
+        }
+    }, [volume]);
+
+    useEffect(() => {
+        return () => stopSound();
+    }, [stopSound]);
+
+    return { activeSound, playSound, stopSound };
+}
+
+function playAlarm() {
+    if (typeof window === 'undefined') return;
+    const ctx = new AudioContext();
+    const times = [0, 0.3, 0.6];
+    times.forEach(t => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.5, ctx.currentTime + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.25);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.25);
+    });
+}
+
+export default function FocusPage() {
+    const [mode, setMode] = useState<TimerMode>('work');
+    const [timeLeft, setTimeLeft] = useState(timeSettings.work);
+    const [isRunning, setIsRunning] = useState(false);
+    const [sessions, setSessions] = useState(0);
+    const [volume, setVolume] = useState(50);
+    const [isMuted, setIsMuted] = useState(false);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const { activeSound, playSound } = useAmbientSound(isMuted ? 0 : volume);
+
+    const config = modeConfig[mode];
+    const totalTime = timeSettings[mode];
+    const progress = ((totalTime - timeLeft) / totalTime) * 100;
+
+    const minutes = Math.floor(timeLeft / 60);
+    const seconds = timeLeft % 60;
+    const display = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+    const handleModeChange = (newMode: TimerMode) => {
+        setMode(newMode);
+        setTimeLeft(timeSettings[newMode]);
+        setIsRunning(false);
+        if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+
+    const handleReset = () => {
+        setTimeLeft(timeSettings[mode]);
+        setIsRunning(false);
+        if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+
+    useEffect(() => {
+        if (isRunning) {
+            intervalRef.current = setInterval(() => {
+                setTimeLeft(prev => {
+                    if (prev <= 1) {
+                        clearInterval(intervalRef.current!);
+                        setIsRunning(false);
+                        playAlarm();
+                        if (mode === 'work') setSessions(s => s + 1);
+                        return 0;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+        } else {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        }
+        return () => {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+    }, [isRunning, mode]);
+
+    // Circumference for SVG circle
+    const radius = 120;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+    return (
+        <div className="container mx-auto p-4 max-w-4xl">
+            <div className="text-center mb-8">
+                <Brain className="h-16 w-16 text-primary mx-auto mb-4" />
+                <h1 className="text-4xl font-bold tracking-tight">Focus Zone</h1>
+                <p className="text-lg text-muted-foreground mt-2">
+                    Stay productive with the Pomodoro technique.
+                </p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-6 items-start">
+                {/* Timer Card */}
+                <div className="md:col-span-2">
+                    <Card className={cn("border-2 transition-colors", config.bg)}>
+                        <CardHeader className="pb-2">
+                            {/* Mode Tabs */}
+                            <div className="flex gap-2 justify-center">
+                                {(Object.keys(modeConfig) as TimerMode[]).map(m => (
+                                    <Button
+                                        key={m}
+                                        variant={mode === m ? 'default' : 'ghost'}
+                                        size="sm"
+                                        onClick={() => handleModeChange(m)}
+                                        className="flex items-center gap-1"
+                                    >
+                                        {modeConfig[m].icon}
+                                        {modeConfig[m].label}
+                                    </Button>
+                                ))}
+                            </div>
+                        </CardHeader>
+                        <CardContent className="flex flex-col items-center gap-6 pt-4">
+                            {/* Circular Timer */}
+                            <div className="relative flex items-center justify-center">
+                                <svg width="280" height="280" className="-rotate-90">
+                                    {/* Background circle */}
+                                    <circle
+                                        cx="140"
+                                        cy="140"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="8"
+                                        className="text-muted/20"
+                                    />
+                                    {/* Progress circle */}
+                                    <circle
+                                        cx="140"
+                                        cy="140"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="8"
+                                        strokeLinecap="round"
+                                        strokeDasharray={circumference}
+                                        strokeDashoffset={strokeDashoffset}
+                                        className={cn("transition-all duration-1000", config.color)}
+                                    />
+                                </svg>
+                                <div className="absolute flex flex-col items-center">
+                                    <span className="text-6xl font-mono font-bold tracking-tight">{display}</span>
+                                    <span className={cn("text-sm font-medium mt-1", config.color)}>{config.description}</span>
+                                </div>
+                            </div>
+
+                            {/* Controls */}
+                            <div className="flex items-center gap-4">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={handleReset}
+                                    className="h-12 w-12 rounded-full"
+                                >
+                                    <RefreshCw className="h-5 w-5" />
+                                </Button>
+                                <Button
+                                    size="lg"
+                                    onClick={() => setIsRunning(r => !r)}
+                                    className={cn("h-14 w-14 rounded-full text-lg", isRunning ? "bg-red-500 hover:bg-red-600" : "")}
+                                >
+                                    {isRunning ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+                                </Button>
+                                <Badge variant="outline" className="h-12 px-4 text-sm">
+                                    🍅 {sessions}
+                                </Badge>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Ambient Sound & Volume */}
+                <div className="space-y-4">
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base">Ambient Sound</CardTitle>
+                            <CardDescription>Pick a background sound to help you focus.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <div className="grid grid-cols-2 gap-2">
+                                {ambientSounds.map(sound => (
+                                    <Button
+                                        key={sound.id}
+                                        variant={activeSound === sound.id ? 'default' : 'outline'}
+                                        size="sm"
+                                        onClick={() => playSound(sound.id, sound.frequency)}
+                                        className="w-full"
+                                    >
+                                        {sound.label}
+                                    </Button>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base flex items-center justify-between">
+                                Volume
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => setIsMuted(m => !m)}
+                                >
+                                    {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                                </Button>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Slider
+                                value={[isMuted ? 0 : volume]}
+                                min={0}
+                                max={100}
+                                step={1}
+                                onValueChange={([val]) => {
+                                    setVolume(val);
+                                    setIsMuted(val === 0);
+                                }}
+                            />
+                            <p className="text-xs text-muted-foreground mt-2 text-right">{isMuted ? 0 : volume}%</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base">Session Guide</CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-sm text-muted-foreground space-y-2">
+                            <p>🍅 Work for <strong>25 minutes</strong></p>
+                            <p>☕ Take a <strong>5 min</strong> break</p>
+                            <p>🔄 After <strong>4 sessions</strong>, take a long break</p>
+                            <p>🔔 An alarm will sound when time's up</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </div>
+    );
+}
