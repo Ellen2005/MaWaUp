@@ -8,7 +8,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isLoggedIn();
+      allow read: if isLoggedIn() && (request.auth.uid == userId || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
       allow write: if isLoggedIn() && request.auth.uid == userId;
 
       match /events/{eventId} {
@@ -41,9 +41,13 @@ service cloud.firestore {
 
       allow read, write: if isMember();
 
+      // Secure messages subcollection
       match /messages/{messageId} {
-        allow read: if isMember();
-        allow create: if isMember() && request.resource.data.authorId == request.auth.uid;
+        // Allow read if the user is a member of the parent conversation
+        allow read: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members;
+        
+        // Allow create if the user is a member of the parent conversation and the author of the message
+        allow create: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members && request.resource.data.authorId == request.auth.uid;
       }
     }
 

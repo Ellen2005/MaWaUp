@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, getDocs, doc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, MessageSquarePlus } from 'lucide-react';
@@ -27,14 +27,14 @@ export default function MessagesPage() {
 
     const isLoading = userLoading || conversationsLoading;
 
-     if (userLoading) {
-        return <div className="flex h-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
+    if (userLoading) {
+        return <div className="flex h-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
     if (!user) {
         return (
-             <div className="flex flex-col items-center justify-center h-[calc(100vh-8rem)]">
-                 <Card className="max-w-lg mx-auto">
+            <div className="flex flex-col items-center justify-center h-[calc(100vh-8rem)]">
+                <Card className="max-w-lg mx-auto">
                     <CardHeader>
                         <CardTitle>Log in to view your Messages</CardTitle>
                         <CardDescription>Your conversations will appear here.</CardDescription>
@@ -46,42 +46,42 @@ export default function MessagesPage() {
                     </CardContent>
                 </Card>
             </div>
-        )
+        );
     }
-    
+
     const handleCreateConversation = async (recipientEmail: string) => {
         if (!user || !firestore) {
             throw new Error("You must be logged in to start a conversation.");
-        };
+        }
+
         const formattedEmail = recipientEmail.toLowerCase().trim();
+
         if (formattedEmail === user.email?.toLowerCase()) {
             throw new Error("You cannot start a conversation with yourself.");
         }
 
         // Check if a conversation already exists
-        const existingConvo = conversations?.find(c => c.memberEmails.map(e => e.toLowerCase()).includes(formattedEmail));
+        const existingConvo = conversations?.find(c =>
+            c.memberEmails.map(e => e.toLowerCase()).includes(formattedEmail)
+        );
         if (existingConvo) {
             setSelectedConversation(existingConvo);
             setIsCreateOpen(false);
             return;
         }
 
-        // Find recipient user via the usersByEmail lookup collection
-        const userByEmailRef = doc(firestore, 'usersByEmail', formattedEmail);
-        const userByEmailSnap = await getDoc(userByEmailRef);
+        // Search directly in the users collection by email
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('email', '==', formattedEmail));
+        const querySnapshot = await getDocs(q);
 
-        if (!userByEmailSnap.exists()) {
+        if (querySnapshot.empty) {
             throw new Error("User not found. Please make sure the email is correct and the user is registered.");
         }
-        const recipientId = userByEmailSnap.data().uid;
-        
-        const recipientDocRef = doc(firestore, 'users', recipientId);
-        const recipientSnap = await getDoc(recipientDocRef);
 
-        if (!recipientSnap.exists()) {
-             throw new Error("Could not find recipient's user profile.");
-        }
-        const recipientData = recipientSnap.data();
+        const recipientDoc = querySnapshot.docs[0];
+        const recipientId = recipientDoc.id;
+        const recipientData = recipientDoc.data();
 
         // Create new conversation
         const newConversationRef = await addDoc(collection(firestore, 'conversations'), {
@@ -90,12 +90,11 @@ export default function MessagesPage() {
             memberEmails: [user.email, recipientData.email],
             lastMessage: 'Conversation started',
             lastMessageTimestamp: serverTimestamp(),
-            lastMessageBy: user.displayName
+            lastMessageBy: user.displayName,
         });
 
         // The useCollection hook will automatically pick up the new conversation
     };
-
 
     return (
         <div className="h-[calc(100vh-6rem)] flex flex-col">
@@ -106,7 +105,9 @@ export default function MessagesPage() {
             />
             <header className="flex items-center justify-between p-4 border-b">
                 <h1 className="text-2xl font-bold flex items-center gap-2">Messages</h1>
-                <Button onClick={() => setIsCreateOpen(true)}><MessageSquarePlus className="mr-2 h-4 w-4" /> New Message</Button>
+                <Button onClick={() => setIsCreateOpen(true)}>
+                    <MessageSquarePlus className="mr-2 h-4 w-4" /> New Message
+                </Button>
             </header>
             <div className="flex flex-1 overflow-hidden">
                 <ConversationList
@@ -117,7 +118,7 @@ export default function MessagesPage() {
                     currentUser={user}
                 />
                 <main className="flex-1 flex flex-col">
-                    <ChatView 
+                    <ChatView
                         conversation={selectedConversation}
                         currentUser={user}
                     />
