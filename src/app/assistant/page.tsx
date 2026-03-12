@@ -62,7 +62,7 @@ function FileUploadArea({ onFileChange, onCameraClick, fileName }: { onFileChang
         <div className="space-y-2">
             <Label htmlFor="file-upload" className="text-sm font-medium">Upload Material (Optional)</Label>
             <div className="flex gap-2">
-                <Input id="file-upload" type="file" className="hidden" onChange={onFileChange} accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" />
+                <Input id="file-upload" type="file" className="hidden" onChange={onFileChange} accept=".pdf,.txt,.png,.jpg,.jpeg" />
                 <Button variant="outline" onClick={() => document.getElementById('file-upload')?.click()} className="w-full justify-start gap-2">
                     <Upload className="h-4 w-4" /> {fileName || 'Upload from device'}
                 </Button>
@@ -70,7 +70,7 @@ function FileUploadArea({ onFileChange, onCameraClick, fileName }: { onFileChang
                     <Camera className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">You can also upload from your Knowledge Vault.</p>
+            <p className="text-xs text-muted-foreground mt-1">Supported formats: PDF, TXT, PNG, JPG. You can also upload from your Knowledge Vault.</p>
         </div>
     )
 }

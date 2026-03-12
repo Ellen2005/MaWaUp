@@ -123,7 +123,7 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
           <Input id="subTopic" placeholder="e.g., 'Mitochondria'" value={config.subTopic} onChange={e => setConfig(p => ({ ...p, subTopic: e.target.value }))} />
           
           <Label htmlFor="file-upload">Or Upload Study Material</Label>
-          <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" />
+          <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} accept=".pdf,.txt,.png,.jpg,.jpeg" />
           <Button variant="outline" onClick={() => document.getElementById('file-upload')?.click()} className="w-full justify-start gap-2">
             <Upload className="h-4 w-4" /> {fileName || 'Upload a file'}
           </Button>
