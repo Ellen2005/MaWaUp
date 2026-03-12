@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, ChangeEvent, useMemo } from 'react';
@@ -45,7 +46,7 @@ export default function VaultPage() {
         return firestoreFiles.map(file => ({
             ...file,
             size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-            createdAt: file.createdAt.toDate().toLocaleDateString(),
+            createdAt: file.createdAt ? file.createdAt.toDate().toLocaleDateString() : "Just now",
         }))
     }, [firestoreFiles]);
 
