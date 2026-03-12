@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -140,9 +141,9 @@ export default function LibraryPage() {
     const { toast } = useToast();
 
     const resourcesQuery = useMemo(() => {
-        if (!firestore) return null;
+        if (!firestore || !user) return null;
         return query(collection(firestore, 'resources'), orderBy('createdAt', 'desc'));
-    }, [firestore]);
+    }, [firestore, user]);
 
     const { data: firestoreResources, isLoading: resourcesLoading } = useCollection<FirestoreResource>(resourcesQuery);
 
