@@ -7,15 +7,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    match /users/{userId} {
-      allow read: if isLoggedIn() && (request.auth.uid == userId || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
-      allow write: if isLoggedIn() && request.auth.uid == userId;
-
-      // This single rule covers all user-owned subcollections like courses, goals, vaultFiles, etc.
-      // It allows a user to read and write documents in any of their own subcollections recursively.
-      match /{documents=**} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
+    match /users/{userId}/{documents=**} {
+      allow read, write: if isLoggedIn() && request.auth.uid == userId;
     }
 
     // Allow logged-in users to look up other users by email to start conversations
