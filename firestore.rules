@@ -11,31 +11,9 @@ service cloud.firestore {
       allow read: if isLoggedIn() && (request.auth.uid == userId || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
       allow write: if isLoggedIn() && request.auth.uid == userId;
 
-      match /courses/{courseId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-
-      match /goals/{goalId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-
-      match /assignments/{assignmentId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-
-      match /exams/{examId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-      
-      match /vaultFiles/{fileId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-
-      match /inbox/{messageId} {
-        allow read, write: if isLoggedIn() && request.auth.uid == userId;
-      }
-
-      match /quizResults/{resultId} {
+      // This single rule covers all user-owned subcollections like courses, goals, vaultFiles, etc.
+      // It allows a user to read and write documents in any of their own subcollections.
+      match /{subcollection}/{docId} {
         allow read, write: if isLoggedIn() && request.auth.uid == userId;
       }
     }
@@ -56,10 +34,10 @@ service cloud.firestore {
       // Secure messages subcollection
       match /messages/{messageId} {
         // Allow read if the user is a member of the parent conversation
-        allow read: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members;
+        allow read: if isLoggedIn() && get(/databases/$(database)/documents/conversations/$(conversationId)).data.members.hasAny([request.auth.uid]);
         
         // Allow create if the user is a member of the parent conversation and the author of the message
-        allow create: if isLoggedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members && request.resource.data.authorId == request.auth.uid;
+        allow create: if isLoggedIn() && get(/databases/$(database)/documents/conversations/$(conversationId)).data.members.hasAny([request.auth.uid]) && request.resource.data.authorId == request.auth.uid;
       }
     }
 
@@ -104,5 +82,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
