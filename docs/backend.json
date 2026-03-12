@@ -20,34 +20,168 @@
         "email"
       ]
     },
-    "event": {
-      "title": "Event",
-      "description": "An event in the user's planner.",
+    "academicGoal": {
+      "title": "Academic Goal",
+      "description": "A user-defined academic goal, which can be short-term or long-term.",
       "type": "object",
       "properties": {
         "title": {
           "type": "string",
-          "description": "The title of the event."
+          "description": "The name of the goal (e.g., 'Master Python')."
         },
-        "date": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The date of the event."
-        },
-        "type": {
+        "priority": {
           "type": "string",
           "enum": [
-            "assignment",
-            "exam",
-            "study"
+            "High",
+            "Medium",
+            "Low"
           ],
-          "description": "The type of event."
+          "description": "The priority level of the goal."
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The target date for achieving the goal."
+        },
+        "progress": {
+          "type": "number",
+          "description": "The completion percentage of the goal (0-100)."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who owns this goal."
         }
       },
       "required": [
         "title",
+        "priority",
+        "deadline",
+        "progress",
+        "userId"
+      ]
+    },
+    "course": {
+      "title": "Course",
+      "description": "A course the user is enrolled in for a semester.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the course (e.g., 'Software Engineering')."
+        },
+        "code": {
+          "type": "string",
+          "description": "The official course code (e.g., 'SWE301')."
+        },
+        "instructor": {
+          "type": "string",
+          "description": "The name of the course instructor."
+        },
+        "credits": {
+          "type": "number",
+          "description": "The number of credit units for the course."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Medium",
+            "Hard"
+          ],
+          "description": "The perceived difficulty of the course."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user enrolled in the course."
+        }
+      },
+      "required": [
+        "name",
+        "userId"
+      ]
+    },
+    "assignment": {
+      "title": "Assignment",
+      "description": "A tracked assignment for a specific course.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the assignment."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "The ID of the course this assignment belongs to."
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The due date for the assignment."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Not Started",
+            "In Progress",
+            "Completed"
+          ],
+          "description": "The current status of the assignment."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who owns this assignment."
+        }
+      },
+      "required": [
+        "title",
+        "courseId",
+        "deadline",
+        "status",
+        "userId"
+      ]
+    },
+    "exam": {
+      "title": "Exam",
+      "description": "A tracked exam or test for a specific course.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the exam (e.g., 'Midterm')."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "The ID of the course this exam belongs to."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date of the exam."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Midterm",
+            "Final",
+            "Quiz"
+          ],
+          "description": "The type of exam."
+        },
+        "preparationLevel": {
+          "type": "number",
+          "description": "A user-rated indicator of study readiness (0-100)."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user taking the exam."
+        }
+      },
+      "required": [
+        "name",
+        "courseId",
         "date",
-        "type"
+        "type",
+        "userId"
       ]
     },
     "vaultFile": {
@@ -73,9 +207,9 @@
           "description": "The creation date of the file record."
         },
         "fileDataUrl": {
-            "type": "string",
-            "format": "uri",
-            "description": "The base64 data URL of the uploaded file."
+          "type": "string",
+          "format": "uri",
+          "description": "The base64 data URL of the uploaded file."
         }
       },
       "required": [
@@ -114,17 +248,17 @@
           "description": "A URL to the resource, if applicable."
         },
         "content": {
-            "type": "string",
-            "description": "The content of the resource, for blog posts."
+          "type": "string",
+          "description": "The content of the resource, for blog posts."
         },
         "fileDataUrl": {
-            "type": "string",
-            "format": "uri",
-            "description": "The base64 data URL of an uploaded document."
+          "type": "string",
+          "format": "uri",
+          "description": "The base64 data URL of an uploaded document."
         },
         "fileName": {
-            "type": "string",
-            "description": "The name of an uploaded document."
+          "type": "string",
+          "description": "The name of an uploaded document."
         },
         "subject": {
           "type": "string"
@@ -431,7 +565,11 @@
           "format": "date-time"
         }
       },
-      "required": ["topic", "score", "createdAt"]
+      "required": [
+        "topic",
+        "score",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -447,19 +585,39 @@
       "description": "Stores user profile information."
     },
     "/usersByEmail/{email}": {
-        "schema": {
-            "type": "object",
-            "properties": {
-                "uid": { "type": "string" }
-            }
-        },
-        "description": "A collection for quickly looking up a user's UID by their email address."
-    },
-    "/users/{userId}/events/{eventId}": {
       "schema": {
-        "$ref": "#/backend/entities/event"
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          }
+        }
       },
-      "description": "Stores events for a specific user."
+      "description": "A collection for quickly looking up a user's UID by their email address."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": {
+        "$ref": "#/backend/entities/course"
+      },
+      "description": "Stores courses for a specific user."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": {
+        "$ref": "#/backend/entities/academicGoal"
+      },
+      "description": "Stores academic goals for a specific user."
+    },
+    "/users/{userId}/assignments/{assignmentId}": {
+      "schema": {
+        "$ref": "#/backend/entities/assignment"
+      },
+      "description": "Stores assignments for a specific user."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": {
+        "$ref": "#/backend/entities/exam"
+      },
+      "description": "Stores exams for a specific user."
     },
     "/users/{userId}/vaultFiles/{fileId}": {
       "schema": {
@@ -473,7 +631,7 @@
       },
       "description": "Stores notifications and invitations for a specific user."
     },
-     "/users/{userId}/quizResults/{resultId}": {
+    "/users/{userId}/quizResults/{resultId}": {
       "schema": {
         "$ref": "#/backend/entities/quizResult"
       },
@@ -524,3 +682,4 @@
     }
   }
 }
+    
