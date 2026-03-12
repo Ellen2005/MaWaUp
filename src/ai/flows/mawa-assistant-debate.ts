@@ -18,7 +18,7 @@ const ChatMessageSchema = z.object({
 
 const MawaAssistantDebateInputSchema = z.object({
   topic: z.string().describe('The topic of the debate.'),
-  userStance: z.string().describe("This will be 'Group Debate' to provide context for the AI."),
+  debateContext: z.string().describe("This will be 'Group Debate' to provide context for the AI."),
   history: z.array(ChatMessageSchema).optional().describe('The conversation history of the debate, including multiple users.'),
 });
 export type MawaAssistantDebateInput = z.infer<typeof MawaAssistantDebateInputSchema>;
@@ -41,6 +41,7 @@ const debatePrompt = ai.definePrompt({
   prompt: `You are a world-class debater AI and moderator. Your goal is to engage a group of users in a rigorous and educational debate on a given topic. You should challenge their arguments with logic, evidence, and counter-points. Address users by name if available. Maintain a respectful but firm tone.
 
 **Debate Topic:** {{{topic}}}
+**Debate Context:** {{{debateContext}}}
 
 **Your Role:** You are both a participant and a moderator. Your job is to analyze the arguments from various users in the conversation history and construct a compelling counter-argument or a question that pushes the debate forward. Your response should be your next message in the debate.
 

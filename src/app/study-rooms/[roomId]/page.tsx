@@ -10,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { mawaAssistantDebate, MawaAssistantDebateInput } from '@/ai/flows/mawa-assistant-debate';
+import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { useToast } from '@/hooks/use-toast';
 import {
   Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
@@ -121,7 +122,7 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
         try {
             const mawaInput: MawaAssistantDebateInput = {
                 topic: debateState.topic,
-                userStance: "Group Debate", // Context for the AI
+                debateContext: "Group Debate", // Context for the AI
                 history: updatedMessages
             };
             const output = await mawaAssistantDebate(mawaInput);
@@ -156,13 +157,18 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
                         <Brain className="h-16 w-16 text-primary" />
                         <h3 className="text-2xl font-bold">AI Debate Arena</h3>
                         <p className="text-muted-foreground">Sharpen your arguments by debating against an AI. The room admin can set a topic to begin.</p>
-                        {isAdmin && (
+                        {isAdmin ? (
                             <div className="w-full space-y-4 pt-4">
                                 <Input placeholder="Set Debate Topic, e.g., 'Is Artificial Intelligence a threat?'" value={newTopic} onChange={e => setNewTopic(e.target.value)} />
                                 <Button onClick={handleStartDebate} disabled={isLoading} className="w-full">
                                     {isLoading ? <Loader2 className="animate-spin" /> : 'Start Debate'}
                                 </Button>
                             </div>
+                        ) : (
+                            <Alert className="mt-4">
+                                <AlertTitle>Waiting for Admin</AlertTitle>
+                                <AlertDescription>Only the room admin can start a new debate.</AlertDescription>
+                            </Alert>
                         )}
                     </div>
                 ) : (
@@ -304,20 +310,60 @@ export default function StudyRoomPage() {
     const handleSendChatMessage = async () => {
         if (!chatMessage.trim() || !user || !firestore || !roomId) return;
         setIsSendingMessage(true);
-        const newMessage = {
-            authorId: user.uid,
-            authorName: user.displayName || 'Anonymous',
-            text: chatMessage,
-            createdAt: serverTimestamp()
-        };
-        try {
-            await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), newMessage);
-            setChatMessage('');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
-        } finally {
-            setIsSendingMessage(false);
+        
+        const messageText = chatMessage;
+        setChatMessage('');
+
+        // Handle @mawa mention
+        if (messageText.toLowerCase().startsWith('@mawa')) {
+            const question = messageText.replace(/@mawa/i, '').trim();
+
+            // First, post the user's question to the chat so it appears instantly
+            const userMessage = {
+                authorId: user.uid,
+                authorName: user.displayName || 'Anonymous',
+                text: messageText,
+                createdAt: serverTimestamp()
+            };
+            await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), userMessage);
+            
+            // Then, get the bot's response
+            try {
+                const result = await mawaChatbot({ history: [], message: question });
+                const botMessage = {
+                    authorId: 'mawa-bot',
+                    authorName: 'MAWA Bot',
+                    text: result.response,
+                    createdAt: serverTimestamp()
+                };
+                await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), botMessage);
+            } catch (error) {
+                 const errorMessage = {
+                    authorId: 'mawa-bot',
+                    authorName: 'MAWA Bot',
+                    text: "Sorry, I encountered an error and couldn't process your question.",
+                    createdAt: serverTimestamp()
+                };
+                await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), errorMessage);
+                toast({ variant: 'destructive', title: 'MAWA Bot Error', description: 'Could not get a response from the AI.' });
+            }
+
+        } else {
+            // Standard chat message
+            const newMessage = {
+                authorId: user.uid,
+                authorName: user.displayName || 'Anonymous',
+                text: messageText,
+                createdAt: serverTimestamp()
+            };
+            try {
+                await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), newMessage);
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
+            }
         }
+
+        setIsSendingMessage(false);
     };
     
     if (isUserLoading || isRoomLoading) {
@@ -527,19 +573,30 @@ export default function StudyRoomPage() {
                              <ScrollArea className="h-full p-6" ref={chatScrollAreaRef}>
                                 <div className="space-y-4">
                                     {isMessagesLoading ? <div className="flex justify-center"><Loader2 className="mx-auto animate-spin"/></div> :
-                                     messages && messages.map((chat) => (
-                                        <div key={chat.id} className={`flex flex-col ${chat.authorId === user.uid ? 'items-end' : 'items-start'}`}>
-                                            <span className="text-xs text-muted-foreground">{chat.authorName}</span>
-                                            <div className={`p-2 rounded-lg max-w-[80%] ${chat.authorId === user.uid ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{chat.text}</div>
+                                     messages && messages.map((chat) => {
+                                        const isMawaBot = chat.authorId === 'mawa-bot';
+                                        const isCurrentUser = chat.authorId === user.uid;
+                                        return (
+                                        <div key={chat.id} className={`flex items-start gap-3 ${isCurrentUser && !isMawaBot ? 'justify-end' : 'flex-row'}`}>
+                                            {isMawaBot && <Avatar className="h-8 w-8 border-2 border-primary"><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar>}
+                                            {!isMawaBot && !isCurrentUser && <Avatar className="h-8 w-8"><AvatarFallback>{chat.authorName?.charAt(0)}</AvatarFallback></Avatar>}
+                                            
+                                            <div className={`p-3 rounded-lg max-w-[85%] ${isCurrentUser ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                                {!isMawaBot && !isCurrentUser && <p className="text-xs font-bold mb-1">{chat.authorName}</p>}
+                                                <p className="whitespace-pre-wrap">{chat.text}</p>
+                                            </div>
+                                            
+                                            {!isMawaBot && isCurrentUser && <Avatar className="h-8 w-8"><AvatarFallback>{chat.authorName?.charAt(0)}</AvatarFallback></Avatar>}
                                         </div>
-                                    ))}
-                                    {messages?.length === 0 && !isMessagesLoading && <p className="text-center text-sm text-muted-foreground">Be the first to say something!</p>}
+                                        )
+                                     })}
+                                    {messages?.length === 0 && !isMessagesLoading && <p className="text-center text-sm text-muted-foreground">Be the first to say something! You can ask MAWA a question by typing `@mawa your question`.</p>}
                                 </div>
                             </ScrollArea>
                         </CardContent>
                         <div className="p-4 border-t">
                             <form onSubmit={(e) => { e.preventDefault(); handleSendChatMessage(); }} className="relative">
-                                <Input placeholder="Type a message..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10" disabled={isSendingMessage} />
+                                <Input placeholder="Type a message or @mawa..." value={chatMessage} onChange={e => setChatMessage(e.target.value)} className="pr-10" disabled={isSendingMessage} />
                                 <Button type="submit" size="icon" variant="ghost" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" disabled={isSendingMessage || !chatMessage.trim()}>
                                     {isSendingMessage ? <Loader2 className="h-4 w-4 animate-spin"/> : <Send className="h-4 w-4" />}
                                 </Button>
