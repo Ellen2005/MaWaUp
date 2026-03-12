@@ -406,12 +406,27 @@ export default function StudyRoomPage() {
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 overflow-hidden">
                 <div className="lg:col-span-3 h-full flex flex-col">
                     <Tabs defaultValue="session" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                            <TabsTrigger value="session"><Video className="mr-2 h-4 w-4"/>Session</TabsTrigger>
-                            <TabsTrigger value="whiteboard"><FilePenLine className="mr-2 h-4 w-4"/>Whiteboard</TabsTrigger>
-                            <TabsTrigger value="notes"><NotebookText className="mr-2 h-4 w-4"/>Notes</TabsTrigger>
-                            <TabsTrigger value="aidebate"><Brain className="mr-2 h-4 w-4"/>AI Debate</TabsTrigger>
-                             <TabsTrigger value="focus"><Zap className="mr-2 h-4 w-4"/>Focus</TabsTrigger>
+                        <TabsList className="grid w-full grid-cols-5">
+                            <TabsTrigger value="session">
+                                <Video className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">Session</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="whiteboard">
+                                <FilePenLine className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">Whiteboard</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="notes">
+                                <NotebookText className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">Notes</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="aidebate">
+                                <Brain className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">AI Debate</span>
+                            </TabsTrigger>
+                             <TabsTrigger value="focus">
+                                <Zap className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">Focus</span>
+                             </TabsTrigger>
                         </TabsList>
                         <TabsContent value="session" className="flex-1 mt-2">
                              <Card className="h-full w-full">
