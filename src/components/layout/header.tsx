@@ -31,7 +31,8 @@ const pageTitles: { [key: string]: string } = {
   '/settings': 'Settings',
   '/messages': 'Messages',
   '/focus': 'Focus Zone',
-  '/support': 'Support & FAQ'
+  '/support': 'Support & FAQ',
+  '/forgot-password': 'Forgot Password'
 };
 
 
@@ -42,7 +43,7 @@ export function Header() {
     const { user, isLoading } = useUser();
     
     // Find the title for the current page, supporting dynamic routes
-    const title = Object.keys(pageTitles).find(key => pathname.startsWith(key) && key !== '/') || pathname;
+    const title = Object.keys(pageTitles).find(key => pathname.startsWith(key) && (key !== '/' || pathname === '/')) || pathname;
     const pageTitle = pageTitles[title] || 'MaWaUp';
 
 
