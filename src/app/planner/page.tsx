@@ -91,18 +91,20 @@ function AddCourseDialog({ open, onOpenChange, onCourseAdded }: { open: boolean,
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
                 <DialogHeader><DialogTitle>Add a New Course</DialogTitle></DialogHeader>
-                <div className="space-y-4 py-4">
-                    <div className="space-y-2"><Label>Course Name</Label><Input value={name} onChange={e => setName(e.target.value)} /></div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2"><Label>Course Code</Label><Input value={code} onChange={e => setCode(e.target.value)} /></div>
-                        <div className="space-y-2"><Label>Credit Units</Label><Input type="number" value={credits} onChange={e => setCredits(e.target.value === '' ? '' : Number(e.target.value))} /></div>
+                 <ScrollArea className="flex-1 -mx-6 px-6">
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2"><Label>Course Name</Label><Input value={name} onChange={e => setName(e.target.value)} /></div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2"><Label>Course Code</Label><Input value={code} onChange={e => setCode(e.target.value)} /></div>
+                            <div className="space-y-2"><Label>Credit Units</Label><Input type="number" value={credits} onChange={e => setCredits(e.target.value === '' ? '' : Number(e.target.value))} /></div>
+                        </div>
+                        <div className="space-y-2"><Label>Instructor</Label><Input value={instructor} onChange={e => setInstructor(e.target.value)} /></div>
+                        <div className="space-y-2"><Label>Difficulty</Label><Select value={difficulty} onValueChange={(v: any) => setDifficulty(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Easy">Easy</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Hard">Hard</SelectItem></SelectContent></Select></div>
                     </div>
-                    <div className="space-y-2"><Label>Instructor</Label><Input value={instructor} onChange={e => setInstructor(e.target.value)} /></div>
-                    <div className="space-y-2"><Label>Difficulty</Label><Select value={difficulty} onValueChange={(v: any) => setDifficulty(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Easy">Easy</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Hard">Hard</SelectItem></SelectContent></Select></div>
-                </div>
-                <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Course</Button></DialogFooter>
+                </ScrollArea>
+                <DialogFooter className="mt-auto border-t pt-6 -mx-6 px-6"><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Course</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     );
@@ -437,5 +439,3 @@ export default function PlannerPage() {
         </div>
     );
 }
-
-    

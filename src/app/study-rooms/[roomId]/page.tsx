@@ -288,7 +288,7 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
                 if (remainingSeconds <= 0) {
                     playAlarm();
                     if(isAdmin){
-                        updateDoc(focusRef!, { isRunning: false });
+                        setDoc(focusRef!, { isRunning: false }, { merge: true });
                     }
                     clearInterval(timer);
                 }
@@ -309,13 +309,13 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
         switch (action) {
             case 'start':
                 const endTime = Timestamp.fromMillis(Date.now() + duration * 1000);
-                updateDoc(focusRef, { isRunning: true, endTime, mode: currentMode, duration });
+                setDoc(focusRef, { isRunning: true, endTime, mode: currentMode, duration }, { merge: true });
                 break;
             case 'pause':
-                updateDoc(focusRef, { isRunning: false });
+                setDoc(focusRef, { isRunning: false }, { merge: true });
                 break;
             case 'reset':
-                updateDoc(focusRef, { isRunning: false, duration, mode: currentMode, endTime: null });
+                setDoc(focusRef, { isRunning: false, duration, mode: currentMode, endTime: null }, { merge: true });
                 break;
         }
     };
@@ -745,5 +745,3 @@ export default function StudyRoomPage() {
         </div>
     );
 }
-
-    
