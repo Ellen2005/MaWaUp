@@ -23,7 +23,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
-import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera, PanelLeft } from 'lucide-react';
+import { Loader2, Sparkles, Wand2, Upload, FileText, Bot, Camera, PanelLeft, Map, ListOrdered } from 'lucide-react';
 import {
   mawaAssistantSummarizeExplain,
   MawaAssistantSummarizeExplainOutput,
@@ -37,6 +37,10 @@ import {
   MawaAssistantGenerateFlashcardsOutput,
 } from '@/ai/flows/mawa-assistant-generate-flashcards';
 import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
+import {
+  knowledgePathFinder,
+  KnowledgePathFinderOutput,
+} from '@/ai/flows/knowledge-path-finder';
 import { useToast } from '@/hooks/use-toast';
 import { MawaChatbot, Message } from './mawa-chatbot';
 import { ChatHistorySidebar, ChatManager } from './chat-history-sidebar';
@@ -606,6 +610,81 @@ function FlashcardGeneratorTab() {
   );
 }
 
+function KnowledgePathFinderTab() {
+  const [topic, setTopic] = useState('');
+  const [result, setResult] = useState<KnowledgePathFinderOutput | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleSubmit = async () => {
+    if (!topic.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Topic is required',
+        description: 'Please enter a topic you want to learn.',
+      });
+      return;
+    }
+    setIsLoading(true);
+    setResult(null);
+    try {
+      const output = await knowledgePathFinder({ topic });
+      setResult(output);
+    } catch (error) {
+      console.error('Error in Knowledge Path Finder:', error);
+      toast({
+        variant: 'destructive',
+        title: 'An error occurred',
+        description: 'Failed to generate a learning path.',
+      });
+    }
+    setIsLoading(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Knowledge Path Finder</CardTitle>
+        <CardDescription>
+          Enter a topic or skill you want to learn, and MAWA will generate a step-by-step roadmap for you.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex gap-2">
+          <Input
+            id="topic-path-finder"
+            placeholder="e.g., 'Cybersecurity' or 'Machine Learning'"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            disabled={isLoading}
+          />
+          <Button onClick={handleSubmit} disabled={isLoading}>
+            {isLoading ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+            ) : (
+              <><Map className="mr-2 h-4 w-4" /> Generate Path</>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+      {result && (
+        <CardFooter>
+          <Card className="w-full">
+            <CardHeader><CardTitle className="flex items-center gap-2"><ListOrdered /> Your Learning Roadmap for "{topic}"</CardTitle></CardHeader>
+            <CardContent>
+              <ol className="list-decimal list-inside space-y-3">
+                {result.roadmap.map((step, index) => (
+                  <li key={index} className="text-muted-foreground pl-2">{step}</li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        </CardFooter>
+      )}
+    </Card>
+  );
+}
+
 
 function ChatbotTab() {
     const [chatState, setChatState] = useLocalStorage<ChatManager>('mawa-chat-history', initialChats);
@@ -717,11 +796,12 @@ export default function AssistantPage() {
         </p>
       </div>
       <Tabs defaultValue="chatbot" className="w-full max-w-6xl">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
           <TabsTrigger value="chatbot"><Bot className="w-4 h-4 mr-2"/>Chatbot</TabsTrigger>
           <TabsTrigger value="summarize"><FileText className="w-4 h-4 mr-2"/>Analyzer</TabsTrigger>
           <TabsTrigger value="solve"><Wand2 className="w-4 h-4 mr-2"/>Solver</TabsTrigger>
           <TabsTrigger value="flashcards"><Sparkles className="w-4 h-4 mr-2"/>Flashcards</TabsTrigger>
+          <TabsTrigger value="pathfinder"><Map className="w-4 h-4 mr-2"/>Path Finder</TabsTrigger>
         </TabsList>
         <TabsContent value="chatbot">
           <ChatbotTab />
@@ -734,6 +814,9 @@ export default function AssistantPage() {
         </TabsContent>
         <TabsContent value="flashcards">
           <FlashcardGeneratorTab />
+        </TabsContent>
+        <TabsContent value="pathfinder">
+          <KnowledgePathFinderTab />
         </TabsContent>
       </Tabs>
       <style jsx global>{`

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Loader2, Mic, MicOff, Send, Sparkles, Volume2, User } from 'lucide-react';
+import { Loader2, Mic, MicOff, Send, Sparkles, Volume2, User, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { mawaTts } from '@/ai/flows/mawa-tts';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
@@ -102,9 +102,18 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
                 <div className={`p-3 rounded-lg max-w-[80%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                   <p className="whitespace-pre-wrap">{message.content}</p>
                   {message.role === 'model' && message.content && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-2" onClick={() => handleTextToSpeech(message.content)}>
-                      <Volume2 className="h-4 w-4 text-muted-foreground" />
-                    </Button>
+                     <div className="flex items-center gap-2 mt-2 pt-2 border-t border-muted-foreground/10">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleTextToSpeech(message.content)}>
+                            <Volume2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                        <div className="border-l h-5" />
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toast({ title: 'Feedback received!', description: 'Thank you for helping us improve.' })}>
+                            <ThumbsUp className="h-4 w-4 text-muted-foreground hover:text-green-500" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toast({ title: 'Feedback received!', description: 'Thank you for helping us improve.' })}>
+                            <ThumbsDown className="h-4 w-4 text-muted-foreground hover:text-red-500" />
+                        </Button>
+                    </div>
                   )}
                 </div>
                 {message.role === 'user' && (

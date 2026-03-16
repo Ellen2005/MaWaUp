@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain, Flame, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { useToast } from '@/hooks/use-toast';
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -178,6 +179,7 @@ export default function FocusPage() {
     const [isMuted, setIsMuted] = useState(false);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const { activeSound, playSound } = useAmbientSound(isMuted ? 0 : volume);
+    const { toast } = useToast();
     
     const [stats, setStats] = useLocalStorage('mawaup-focus-stats', {
         streak: 0,
@@ -218,14 +220,23 @@ export default function FocusPage() {
             if (isNewDay) {
                 newStreak = isContinuingStreak ? prev.streak + 1 : 1;
             }
+            
+            const newTodaySessions = isNewDay ? 1 : prev.todaySessions + 1;
+
+            if (newStreak > prev.streak && [3, 7, 14, 30].includes(newStreak)) {
+                toast({ title: `🔥 ${newStreak}-Day Streak!`, description: "You're building a great habit! Keep it up.", duration: 5000 });
+            }
+            if (newTodaySessions > (isNewDay ? 0 : prev.todaySessions) && [3, 5, 10].includes(newTodaySessions)) {
+                 toast({ title: `🎯 ${newTodaySessions} Sessions Today!`, description: 'Incredible focus! You\'re on fire.', duration: 5000 });
+            }
 
             return {
                 streak: newStreak,
                 lastSessionDate: today,
-                todaySessions: isNewDay ? 1 : prev.todaySessions + 1
+                todaySessions: newTodaySessions
             };
         });
-    }, [setStats]);
+    }, [setStats, toast]);
 
     useEffect(() => {
         if (isRunning) {
