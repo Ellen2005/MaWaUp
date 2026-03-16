@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from 'react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import {
   DropdownMenu,
@@ -11,12 +12,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { LifeBuoy, LogOut, Settings, User, LogInIcon, MessageSquare } from 'lucide-react';
+import { LifeBuoy, LogOut, Settings, User, LogInIcon, MessageSquare, Search } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
+import { GlobalSearchDialog } from './global-search';
 
 const pageTitles: { [key: string]: string } = {
   '/': 'Dashboard',
@@ -41,6 +43,7 @@ export function Header() {
     const router = useRouter();
     const { toast } = useToast();
     const { user, isLoading } = useUser();
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
     
     // Find the title for the current page, supporting dynamic routes
     const title = Object.keys(pageTitles).find(key => pathname.startsWith(key) && (key !== '/' || pathname === '/')) || pathname;
@@ -60,6 +63,8 @@ export function Header() {
     }
 
   return (
+    <>
+    <GlobalSearchDialog open={isSearchOpen} onOpenChange={setIsSearchOpen} />
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
         <div className="md:hidden">
             <SidebarTrigger />
@@ -67,6 +72,14 @@ export function Header() {
         <div className="flex-1">
             <h1 className="text-xl font-semibold">{pageTitle}</h1>
         </div>
+        
+        {user && (
+          <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
+            <Search />
+            <span className="sr-only">Search</span>
+          </Button>
+        )}
+
         {isLoading ? (
           <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
         ) : user ? (
@@ -125,5 +138,8 @@ export function Header() {
           )
         )}
     </header>
+    </>
   );
 }
+
+    

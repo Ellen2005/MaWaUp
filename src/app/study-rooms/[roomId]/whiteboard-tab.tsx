@@ -2,16 +2,22 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Loader2, Pencil, Trash2, Eraser, Type } from 'lucide-react';
 import { useUser, useFirestore, useDoc } from '@/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
+import { Textarea } from '@/components/ui/textarea';
 
 type Point = { x: number; y: number };
-type Path = { id: string; color: string; points: Point[] };
+type Path = { id: string; color: string; points: Point[]; lineWidth: number };
+type TextElement = { id: string; color: string; x: number; y: number; content: string };
+
 type WhiteboardState = {
-  paths: Path[];
+  paths?: Path[];
+  texts?: TextElement[];
 };
+
+type Tool = 'pencil' | 'eraser' | 'text';
 
 const colors = ['#000000', '#EF4444', '#3B82F6', '#22C55E', '#F97316', '#A855F7'];
 
@@ -22,6 +28,9 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   const [drawing, setDrawing] = useState(false);
   const [color, setColor] = useState('#000000');
   const [currentPath, setCurrentPath] = useState<Path | null>(null);
+  const [tool, setTool] = useState<Tool>('pencil');
+  const [bgColor, setBgColor] = useState('#ffffff');
+  const [textInput, setTextInput] = useState({ x: 0, y: 0, value: '', isVisible: false });
 
   const whiteboardRef = useMemo(() => {
     if (!firestore || !roomId) return null;
@@ -30,7 +39,7 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
 
   const { data: whiteboardState, isLoading } = useDoc<WhiteboardState>(whiteboardRef);
 
-  const redrawCanvas = useCallback((paths: Path[]) => {
+  const redrawCanvas = useCallback((state: WhiteboardState | null) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -38,9 +47,12 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    const paths = state?.paths || [];
+    const texts = state?.texts || [];
+
     paths.forEach(path => {
       ctx.strokeStyle = path.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = path.lineWidth;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -52,27 +64,35 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
         ctx.stroke();
       }
     });
+
+    texts.forEach(text => {
+        ctx.fillStyle = text.color;
+        ctx.font = '16px sans-serif';
+        ctx.fillText(text.content, text.x, text.y);
+    });
+
   }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas) {
-      // Set canvas size based on parent element
       const parent = canvas.parentElement;
       if (parent) {
         canvas.width = parent.clientWidth;
         canvas.height = parent.clientHeight;
       }
+      setBgColor(window.getComputedStyle(canvas).backgroundColor || '#ffffff');
     }
   }, []);
-
+  
   useEffect(() => {
-    const allPaths = [...(whiteboardState?.paths || [])];
+    let combinedState = whiteboardState ? { ...whiteboardState } : { paths: [], texts: [] };
     if (currentPath) {
-      allPaths.push(currentPath);
+        combinedState.paths = [...(combinedState.paths || []), currentPath];
     }
-    redrawCanvas(allPaths);
-  }, [whiteboardState, currentPath, redrawCanvas]);
+    redrawCanvas(combinedState);
+}, [whiteboardState, currentPath, redrawCanvas]);
+
 
   const getPoint = (e: React.MouseEvent | React.TouchEvent): Point => {
     const canvas = canvasRef.current;
@@ -91,12 +111,19 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   };
 
   const handleMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
+    if (tool === 'text') {
+        const point = getPoint(e);
+        setTextInput({ x: point.x, y: point.y, value: '', isVisible: true });
+        return;
+    }
+
     setDrawing(true);
     const point = getPoint(e);
     const newPath: Path = {
       id: `${user?.uid}-${Date.now()}`,
-      color: color,
+      color: tool === 'eraser' ? bgColor : color,
       points: [point],
+      lineWidth: tool === 'eraser' ? 20 : 2
     };
     setCurrentPath(newPath);
   };
@@ -111,25 +138,47 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
     if (!drawing || !currentPath || !whiteboardRef) return;
     setDrawing(false);
 
-    const finalPaths = [...(whiteboardState?.paths || []), currentPath];
-    await setDoc(whiteboardRef, { paths: finalPaths, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(whiteboardRef, { paths: arrayUnion(currentPath) }, { merge: true });
     
     setCurrentPath(null);
   };
 
   const handleClear = async () => {
     if (!whiteboardRef) return;
-    await setDoc(whiteboardRef, { paths: [], updatedAt: serverTimestamp() });
+    await setDoc(whiteboardRef, { paths: [], texts: [], updatedAt: serverTimestamp() });
+  };
+  
+  const handleTextConfirm = async () => {
+    if (!textInput.value.trim() || !whiteboardRef) {
+        setTextInput({ ...textInput, isVisible: false, value: '' });
+        return;
+    }
+    
+    const newText: TextElement = {
+        id: `${user?.uid}-${Date.now()}`,
+        color: color,
+        x: textInput.x,
+        y: textInput.y,
+        content: textInput.value,
+    };
+
+    await setDoc(whiteboardRef, { texts: arrayUnion(newText) }, { merge: true });
+    setTextInput({ ...textInput, isVisible: false, value: '' });
   };
   
   return (
     <Card className="h-full flex flex-col">
       <CardHeader className="flex-row items-center justify-between border-b p-3">
         <CardTitle className="text-lg">Collaborative Whiteboard</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1">
+                <Button variant={tool === 'pencil' ? 'secondary' : 'ghost'} size="icon" onClick={() => setTool('pencil')}><Pencil className="h-4 w-4" /></Button>
+                <Button variant={tool === 'text' ? 'secondary' : 'ghost'} size="icon" onClick={() => setTool('text')}><Type className="h-4 w-4" /></Button>
+                <Button variant={tool === 'eraser' ? 'secondary' : 'ghost'} size="icon" onClick={() => setTool('eraser')}><Eraser className="h-4 w-4" /></Button>
+            </div>
             <div className="flex items-center gap-1 rounded-md border p-1">
                 {colors.map(c => (
-                    <button key={c} onClick={() => setColor(c)} className={cn("h-6 w-6 rounded-full border-2", color === c ? 'border-primary' : 'border-transparent')} style={{backgroundColor: c}} />
+                    <button key={c} onClick={() => setColor(c)} className={cn("h-6 w-6 rounded-full border-2", color === c && tool !== 'eraser' ? 'border-primary' : 'border-transparent')} style={{backgroundColor: c}} />
                 ))}
             </div>
             <Button variant="outline" size="icon" onClick={handleClear}><Trash2 className="h-4 w-4" /></Button>
@@ -137,7 +186,7 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
       </CardHeader>
       <CardContent className="h-full p-0 relative">
         {isLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+            <div className="absolute inset-0 flex items-center justify-center bg-background/50 z-10">
                 <Loader2 className="h-8 w-8 animate-spin" />
             </div>
         )}
@@ -152,7 +201,31 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
           onTouchEnd={handleMouseUp}
           className="h-full w-full"
         />
+        {textInput.isVisible && (
+            <Textarea
+                autoFocus
+                value={textInput.value}
+                onChange={(e) => setTextInput(p => ({...p, value: e.target.value}))}
+                onBlur={handleTextConfirm}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleTextConfirm(); } }}
+                style={{
+                    position: 'absolute',
+                    left: textInput.x,
+                    top: textInput.y,
+                    color: color,
+                    width: '200px',
+                    height: 'auto',
+                    minHeight: '40px',
+                    background: 'transparent',
+                    border: '1px dashed #ccc',
+                    fontSize: '16px',
+                }}
+                className="z-20"
+            />
+        )}
       </CardContent>
     </Card>
   );
 }
+
+    

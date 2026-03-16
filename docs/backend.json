@@ -505,9 +505,23 @@
             },
             "required": ["id", "color", "points"]
           }
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "color": { "type": "string" },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "content": { "type": "string" }
+            },
+            "required": ["id", "color", "x", "y", "content"]
+          }
         }
       },
-      "required": ["paths"]
+      "required": []
     },
     "conversation": {
       "title": "Conversation",
@@ -814,3 +828,5 @@
     }
   }
 }
+
+    
