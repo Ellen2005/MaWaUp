@@ -7,36 +7,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Secure user-specific data
-    match /users/{userId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/courses/{courseId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/goals/{goalId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-    
-    match /users/{userId}/assignments/{assignmentId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/exams/{examId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/vaultFiles/{fileId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/inbox/{messageId} {
-      allow read, write: if isLoggedIn() && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/quizResults/{resultId} {
+    match /users/{userId}/{documents=**} {
       allow read, write: if isLoggedIn() && request.auth.uid == userId;
     }
 
@@ -101,6 +72,12 @@ service cloud.firestore {
       match /debate/singleton {
         allow read, write: if isMember();
       }
+      
+      match /focus/singleton {
+        allow read, write: if isMember();
+      }
     }
   }
 }
+
+    

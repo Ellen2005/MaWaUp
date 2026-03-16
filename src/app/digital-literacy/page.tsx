@@ -2,7 +2,7 @@
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { BookOpen, Search, ShieldCheck, Cpu, Briefcase, Sparkles, UserCheck } from "lucide-react";
+import { BookOpen, Search, ShieldCheck, Cpu, Briefcase, Sparkles, UserCheck,Youtube, Twitter, Reddit, Bot } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +23,8 @@ const literacyModules = [
         icon: <Sparkles className="h-5 w-5" />,
         content: "Use technology to study more efficiently. This module covers digital note-taking, time management, organizing materials, and using the MaWaUp Academic Planner effectively.",
         faqs: [
-            { q: "What's the best way to take digital notes?", a: "Tools like Notion, OneNote, or even Google Docs are great. Use headings, bullet points, and tables to structure your notes. Linking between notes can help you connect ideas. The key is to be consistent." },
+            { q: "What are the best platforms for online courses?", a: "Massive Open Online Courses (MOOCs) offer university-level courses from top institutions.\n- Coursera: Partners with universities like Stanford, Duke, and companies like Google and IBM.\n- edX: Founded by Harvard and MIT, offering a wide range of subjects.\n- Khan Academy: A non-profit offering free, high-quality lessons on math, science, and more." },
+            { q: "How can I use social media for learning?", a: "Social media can be a powerful learning tool if used correctly.\n- YouTube: Channels like CrashCourse, Kurzgesagt, and SmarterEveryDay offer high-quality educational content. Search for lectures from universities.\n- Twitter (X): Follow experts, academics, and organizations in your field to get real-time updates and insights.\n- Reddit: Subreddits like r/explainlikeimfive, r/askscience, and r/history provide communities for learning and discussion. Always verify information from these sources." },
             { q: "How can I manage my time better?", a: "Use a digital calendar like Google Calendar. Block out time for classes, study sessions, and breaks. Use the MaWaUp Academic Planner to track all your deadlines in one place and let the AI help you schedule your time." }
         ]
     },
@@ -54,6 +55,7 @@ const literacyModules = [
         faqs: [
             { q: "How should I use AI like ChatGPT for my assignments?", a: "Use it as a learning assistant, not a replacement for your own thinking.\n\nGood uses:\n- Brainstorming: 'Give me 10 ideas for a research paper on the Roman Empire.'\n- Explaining concepts: 'Explain quantum computing to me like I'm a high school student.'\n- Improving your writing: 'Review this paragraph for clarity and grammar.'\n- Summarizing long texts: Paste an article and ask for the key takeaways.\n\nBad uses (Plagiarism):\n- 'Write an essay about the causes of World War 1.'\n- Copying and pasting AI-generated text directly into your work." },
             { q: "How do I write effective prompts for an AI?", a: "The quality of the AI's answer depends on the quality of your question. Follow the C.R.A.F.T. method:\n\n- Context: Provide background information. 'I am a university student writing a 5-page paper on...' \n- Role: Assign a role to the AI. 'Act as an expert historian specializing in the Tudor period...'\n- Action: Tell it exactly what to do. 'Summarize the following text in three bullet points...'\n- Format: Specify the output you want. 'Provide the answer in a table with two columns: \"Cause\" and \"Effect\".'\n- Tone: Define the style. 'Explain it in a simple, friendly tone.'"},
+            { q: "Which AI is best for research?", a: "Different AIs have different strengths:\n- ChatGPT / Gemini: Excellent for general knowledge, brainstorming, writing assistance, and explaining concepts.\n- Perplexity AI: A conversational search engine that provides answers with cited sources, making it great for initial research.\n- Elicit.org: An AI research assistant that can find relevant papers, summarize them, and extract key information." },
             { q: "What are the risks of using AI?", a: "Be aware of the limitations:\n- Hallucinations: AI models can confidently make up facts and sources that are completely wrong. ALWAYS verify critical information from a reliable source.\n- Bias: AI is trained on vast amounts of internet data, and it can inherit human biases present in that data.\n- Over-reliance: Don't let AI do your thinking for you. The goal is to use it to improve your own skills, not to replace them." }
         ]
     },
@@ -101,7 +103,7 @@ export default function DigitalLiteracyPage() {
                                              <AccordionItem key={faqIndex} value={`faq-${faqIndex}`}>
                                                 <AccordionTrigger className="text-sm">{faq.q}</AccordionTrigger>
                                                 <AccordionContent>
-                                                    {faq.a.split('\n').map((line, i) => <p key={i} className="mb-2">{line}</p>)}
+                                                    {faq.a.split('\n').map((line, i) => <p key={i} className="mb-2 whitespace-pre-wrap">{line}</p>)}
                                                 </AccordionContent>
                                              </AccordionItem>
                                         ))}
@@ -121,3 +123,5 @@ export default function DigitalLiteracyPage() {
         </div>
     );
 }
+
+    

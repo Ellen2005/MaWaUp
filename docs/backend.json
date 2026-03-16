@@ -423,6 +423,32 @@
         }
       }
     },
+    "studyRoomFocus": {
+      "title": "Study Room Focus State",
+      "description": "The state of the shared Pomodoro timer in a study room.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "work",
+            "shortBreak",
+            "longBreak"
+          ]
+        },
+        "endTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isRunning": {
+          "type": "boolean"
+        },
+        "duration": {
+          "type": "number",
+          "description": "The duration of the current timer in seconds."
+        }
+      }
+    },
     "conversation": {
       "title": "Conversation",
       "description": "A direct message thread between users.",
@@ -679,7 +705,14 @@
         "$ref": "#/backend/entities/studyRoomDebate"
       },
       "description": "Stores the state of the collaborative AI debate for a study room."
+    },
+    "/studyRooms/{roomId}/focus/singleton": {
+      "schema": {
+        "$ref": "#/backend/entities/studyRoomFocus"
+      },
+      "description": "Stores the state of the shared Pomodoro timer for a study room."
     }
   }
 }
+
     

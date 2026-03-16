@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -14,13 +14,14 @@ import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { useToast } from '@/hooks/use-toast';
 import {
   Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette
+  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Play, Pause, RefreshCw
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
 import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc, deleteDoc } from 'firebase/firestore';
+import { cn } from '@/lib/utils';
 
 type DebateMessage = {
     role: 'user' | 'model';
@@ -55,6 +56,26 @@ type StudyRoom = {
     isPublic: boolean;
     adminId: string;
     members: string[];
+};
+
+type TimerMode = 'work' | 'shortBreak' | 'longBreak';
+type StudyRoomFocus = {
+    mode: TimerMode;
+    isRunning: boolean;
+    duration: number;
+    endTime?: Timestamp;
+}
+
+const focusTimeSettings: Record<TimerMode, number> = {
+    work: 25 * 60,
+    shortBreak: 5 * 60,
+    longBreak: 15 * 60,
+};
+
+const focusModeConfig: Record<TimerMode, { label: string; color: string; bg: string; icon: React.ReactNode; description: string }> = {
+    work: { label: 'Focus', color: 'text-red-500', bg: 'bg-red-500/10 border-red-500/20', icon: <Brain className="h-5 w-5" />, description: 'Time to focus. Eliminate distractions.' },
+    shortBreak: { label: 'Short Break', color: 'text-green-500', bg: 'bg-green-500/10 border-green-500/20', icon: <Play className="h-5 w-5" />, description: 'Take a short breather.' },
+    longBreak: { label: 'Long Break', color: 'text-blue-500', bg: 'bg-blue-500/10 border-blue-500/20', icon: <Zap className="h-5 w-5" />, description: 'Great work! Take a longer rest.' },
 };
 
 function AiDebateTab({ room }: { room: StudyRoom }) {
@@ -215,6 +236,132 @@ function AiDebateTab({ room }: { room: StudyRoom }) {
             </CardContent>
         </Card>
     )
+}
+
+function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
+    const { roomId } = useParams() as { roomId: string };
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [timeLeft, setTimeLeft] = useState(focusTimeSettings.work);
+
+    const focusRef = useMemo(() => {
+        if (!firestore || !roomId) return null;
+        return doc(firestore, 'studyRooms', roomId, 'focus', 'singleton');
+    }, [firestore, roomId]);
+
+    const { data: focusState, isLoading } = useDoc<StudyRoomFocus>(focusRef);
+    
+    const isAdmin = user?.uid === room.adminId;
+    const config = focusModeConfig[focusState?.mode || 'work'];
+    
+    const totalTime = focusState?.duration || focusTimeSettings.work;
+    const progress = focusState?.isRunning ? ((totalTime - timeLeft) / totalTime) * 100 : 0;
+    const display = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')}`;
+
+    const playAlarm = useCallback(() => {
+        if (typeof window === 'undefined') return;
+        const ctx = new AudioContext();
+        const times = [0, 0.3, 0.6];
+        times.forEach(t => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.frequency.value = 880;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.5, ctx.currentTime + t);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.25);
+            osc.start(ctx.currentTime + t);
+            osc.stop(ctx.currentTime + t + 0.25);
+        });
+    }, []);
+
+    useEffect(() => {
+        let timer: NodeJS.Timeout | undefined;
+        if (focusState?.isRunning && focusState.endTime) {
+            const updateTimer = () => {
+                const now = Timestamp.now();
+                const remaining = focusState.endTime!.toMillis() - now.toMillis();
+                const remainingSeconds = Math.max(0, Math.floor(remaining / 1000));
+                setTimeLeft(remainingSeconds);
+
+                if (remainingSeconds <= 0) {
+                    playAlarm();
+                    if(isAdmin){
+                        updateDoc(focusRef!, { isRunning: false });
+                    }
+                    clearInterval(timer);
+                }
+            };
+            updateTimer(); // Initial call
+            timer = setInterval(updateTimer, 1000);
+        } else {
+            setTimeLeft(focusState?.duration || focusTimeSettings[focusState?.mode || 'work']);
+        }
+        return () => clearInterval(timer);
+    }, [focusState, isAdmin, focusRef, playAlarm]);
+
+    const handleTimerAction = (action: 'start' | 'pause' | 'reset') => {
+        if (!isAdmin || !focusRef) return;
+        const currentMode = focusState?.mode || 'work';
+        const duration = focusTimeSettings[currentMode];
+        
+        switch (action) {
+            case 'start':
+                const endTime = Timestamp.fromMillis(Date.now() + duration * 1000);
+                updateDoc(focusRef, { isRunning: true, endTime, mode: currentMode, duration });
+                break;
+            case 'pause':
+                updateDoc(focusRef, { isRunning: false });
+                break;
+            case 'reset':
+                updateDoc(focusRef, { isRunning: false, duration, mode: currentMode, endTime: null });
+                break;
+        }
+    };
+    
+    const handleModeChange = (newMode: TimerMode) => {
+        if (!isAdmin || !focusRef) return;
+        const duration = focusTimeSettings[newMode];
+        setDoc(focusRef, { isRunning: false, duration, mode: newMode, endTime: null });
+    };
+
+    if (isLoading) return <Card className="h-full flex items-center justify-center"><Loader2 className="animate-spin h-8 w-8"/></Card>;
+
+    return (
+        <Card className={cn("h-full border-2 transition-colors", config.bg)}>
+            <CardHeader className="items-center pb-2">
+                <div className="flex gap-2 justify-center">
+                    {(Object.keys(focusModeConfig) as TimerMode[]).map(m => (
+                        <Button key={m} variant={focusState?.mode === m ? 'default' : 'ghost'} size="sm" onClick={() => handleModeChange(m)} disabled={!isAdmin} className="flex items-center gap-1">
+                            {focusModeConfig[m].icon} {focusModeConfig[m].label}
+                        </Button>
+                    ))}
+                </div>
+            </CardHeader>
+            <CardContent className="h-full flex flex-col items-center justify-center gap-6 pt-4">
+                <div className="relative flex items-center justify-center">
+                    <svg width="280" height="280" className="-rotate-90">
+                        <circle cx="140" cy="140" r="120" fill="none" stroke="currentColor" strokeWidth="8" className="text-muted/20" />
+                        <circle cx="140" cy="140" r="120" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeDasharray={2 * Math.PI * 120} strokeDashoffset={(2 * Math.PI * 120) - (progress / 100) * (2 * Math.PI * 120)} className={cn("transition-all duration-1000", config.color)} />
+                    </svg>
+                    <div className="absolute flex flex-col items-center">
+                        <span className="text-6xl font-mono font-bold tracking-tight">{display}</span>
+                        <span className={cn("text-sm font-medium mt-1", config.color)}>{config.description}</span>
+                    </div>
+                </div>
+                {isAdmin ? (
+                    <div className="flex items-center gap-4">
+                        <Button variant="outline" size="icon" onClick={() => handleTimerAction('reset')} className="h-12 w-12 rounded-full"><RefreshCw className="h-5 w-5" /></Button>
+                        <Button size="lg" onClick={() => handleTimerAction(focusState?.isRunning ? 'pause' : 'start')} className={cn("h-14 w-14 rounded-full text-lg", focusState?.isRunning ? "bg-red-500 hover:bg-red-600" : "")}>
+                            {focusState?.isRunning ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+                        </Button>
+                         <div className="h-12 w-12"/>
+                    </div>
+                ) : <p className="text-muted-foreground text-sm h-14">Only the room admin can control the timer.</p>}
+            </CardContent>
+        </Card>
+    );
 }
 
 export default function StudyRoomPage() {
@@ -525,17 +672,7 @@ export default function StudyRoomPage() {
                         </TabsContent>
                         <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab room={room} /></TabsContent>
                         <TabsContent value="focus" className="flex-1 mt-2">
-                             <Card className="h-full border-dashed">
-                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
-                                    <Zap className="h-12 w-12 text-muted-foreground mb-4" />
-                                    <h3 className="text-xl font-semibold">Group Focus Mode</h3>
-                                    <p className="text-muted-foreground mt-2 max-w-sm">A shared Pomodoro timer to keep everyone in sync and on task. Only the admin can start/stop the timer.</p>
-                                    <div className="font-mono text-6xl font-bold my-4 p-6 bg-muted rounded-lg">
-                                        25:00
-                                    </div>
-                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
-                                </CardContent>
-                            </Card>
+                             <FocusZoneTab room={room} user={user} />
                         </TabsContent>
                     </Tabs>
                 </div>
@@ -608,3 +745,5 @@ export default function StudyRoomPage() {
         </div>
     );
 }
+
+    

@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { add, format } from 'date-fns';
+import { add, format, differenceInDays } from 'date-fns';
 
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -269,6 +269,50 @@ export default function PlannerPage() {
     const { data: assignments, isLoading: assignmentsLoading } = useCollection<Assignment>(assignmentsQuery);
     const { data: exams, isLoading: examsLoading } = useCollection<Exam>(examsQuery);
     
+    // Deadline notification logic
+    useEffect(() => {
+        if (!user || !firestore || (!assignments && !exams)) return;
+
+        const checkDeadlines = async () => {
+            const notifiedItemsKey = `mawaup-notified-${user.uid}`;
+            const notifiedItems = JSON.parse(localStorage.getItem(notifiedItemsKey) || '[]');
+            const newNotifiedItems = [...notifiedItems];
+
+            const upcomingItems = [
+                ...(assignments || []).map(a => ({ ...a, type: 'Assignment' })),
+                ...(exams || []).map(e => ({ ...e, type: 'Exam', deadline: e.date }))
+            ];
+
+            for (const item of upcomingItems) {
+                const daysUntil = differenceInDays(item.deadline.toDate(), new Date());
+
+                if (daysUntil <= 3 && daysUntil >= 0 && !notifiedItems.includes(item.id)) {
+                    const message = {
+                        senderName: 'MaWaUp Assistant',
+                        subject: `Reminder: ${item.type} due soon!`,
+                        snippet: `${item.title} is due in ${daysUntil + 1} day(s).`,
+                        body: `This is a reminder that your ${item.type.toLowerCase()} "${item.title}" is due on ${format(item.deadline.toDate(), 'PPP')}.`,
+                        timestamp: serverTimestamp(),
+                        isRead: false,
+                        tag: 'reminder',
+                        type: 'message',
+                    };
+
+                    try {
+                        await addDoc(collection(firestore, 'users', user.uid, 'inbox'), message);
+                        newNotifiedItems.push(item.id);
+                    } catch (e) {
+                        console.error("Failed to send reminder notification", e);
+                    }
+                }
+            }
+            localStorage.setItem(notifiedItemsKey, JSON.stringify(newNotifiedItems));
+        };
+
+        checkDeadlines();
+    }, [user, firestore, assignments, exams]);
+
+
     const handleDelete = async (collectionName: string, id: string) => {
         if (!user || !firestore) return;
         try {
@@ -393,3 +437,5 @@ export default function PlannerPage() {
         </div>
     );
 }
+
+    
