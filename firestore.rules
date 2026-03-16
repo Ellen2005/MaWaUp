@@ -86,6 +86,10 @@ service cloud.firestore {
       match /focus/singleton {
         allow read, write: if isMember();
       }
+
+      match /whiteboard/singleton {
+        allow read, write: if isMember();
+      }
     }
   }
 }

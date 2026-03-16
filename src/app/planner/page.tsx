@@ -14,7 +14,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
@@ -156,7 +155,12 @@ function AddGoalDialog({ open, onOpenChange, onGoalAdded }: { open: boolean, onO
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                                <Input
+                                    type="date"
+                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
+                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
+                                    className="block w-full"
+                                />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -221,7 +225,12 @@ function EditGoalDialog({ open, onOpenChange, goal }: { open: boolean, onOpenCha
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                                <Input
+                                    type="date"
+                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
+                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
+                                    className="block w-full"
+                                />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -284,7 +293,12 @@ function AddAssignmentDialog({ open, onOpenChange, courses }: { open: boolean, o
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                                <Input
+                                    type="date"
+                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
+                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
+                                    className="block w-full"
+                                />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -344,7 +358,12 @@ function AddExamDialog({ open, onOpenChange, courses }: { open: boolean, onOpenC
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                              <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                                <Input
+                                    type="date"
+                                    value={date ? format(date, 'yyyy-MM-dd') : ''}
+                                    onChange={(e) => setDate(e.target.value ? new Date(e.target.value) : undefined)}
+                                    className="block w-full"
+                                />
                             </PopoverContent>
                           </Popover>
                         </div>

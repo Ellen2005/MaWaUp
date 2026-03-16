@@ -479,6 +479,36 @@
         }
       }
     },
+    "studyRoomWhiteboard": {
+      "title": "Study Room Whiteboard State",
+      "description": "The state of the collaborative whiteboard in a study room.",
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "color": { "type": "string" },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": { "type": "number" },
+                    "y": { "type": "number" }
+                  },
+                  "required": ["x", "y"]
+                }
+              }
+            },
+            "required": ["id", "color", "points"]
+          }
+        }
+      },
+      "required": ["paths"]
+    },
     "conversation": {
       "title": "Conversation",
       "description": "A direct message thread between users.",
@@ -769,6 +799,12 @@
         "$ref": "#/backend/entities/studyRoomFocus"
       },
       "description": "Stores the state of the shared Pomodoro timer for a study room."
+    },
+    "/studyRooms/{roomId}/whiteboard/singleton": {
+      "schema": {
+        "$ref": "#/backend/entities/studyRoomWhiteboard"
+      },
+      "description": "Stores the state of the collaborative whiteboard for a study room."
     },
     "/feedback/{feedbackId}": {
         "schema": {

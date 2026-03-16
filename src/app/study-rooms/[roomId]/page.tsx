@@ -13,8 +13,8 @@ import { mawaAssistantDebate, MawaAssistantDebateInput } from '@/ai/flows/mawa-a
 import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Play, Pause, RefreshCw, FolderArchive, Upload, Download
+  Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, FilePenLine, Bot,
+  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Play, Pause, RefreshCw, FolderArchive, Upload, Download, Trash2
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,7 @@ import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
 import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc, deleteDoc } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { WhiteboardTab } from './whiteboard-tab';
 
 type DebateMessage = {
     role: 'user' | 'model';
@@ -335,6 +336,7 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
     const handleModeChange = async (newMode: TimerMode) => {
         if (!isAdmin || !focusRef) return;
         const duration = focusTimeSettings[newMode];
+        // Using setDoc with merge ensures the doc is created if it doesn't exist
         await setDoc(focusRef, { isRunning: false, duration, mode: newMode, endTime: null }, { merge: true });
     };
 
@@ -723,7 +725,7 @@ export default function StudyRoomPage() {
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 overflow-hidden">
                 <div className="lg:col-span-3 h-full flex flex-col">
                     <Tabs defaultValue="session" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-6">
+                        <TabsList className="grid w-full grid-cols-5">
                             <TabsTrigger value="session">
                                 <Video className="h-5 w-5 md:mr-2" />
                                 <span className="hidden md:inline">Session</span>
@@ -735,10 +737,6 @@ export default function StudyRoomPage() {
                             <TabsTrigger value="whiteboard">
                                 <FilePenLine className="h-5 w-5 md:mr-2" />
                                 <span className="hidden md:inline">Whiteboard</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="notes">
-                                <NotebookText className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">Notes</span>
                             </TabsTrigger>
                             <TabsTrigger value="aidebate">
                                 <Brain className="h-5 w-5 md:mr-2" />
@@ -771,35 +769,7 @@ export default function StudyRoomPage() {
                             <StudyRoomFilesTab room={room} user={user} />
                         </TabsContent>
                         <TabsContent value="whiteboard" className="flex-1 mt-2">
-                             <Card className="h-full border-dashed flex flex-col">
-                                <CardHeader className="flex-row items-center justify-between border-b p-3">
-                                    <CardTitle className="text-lg">Collaborative Whiteboard</CardTitle>
-                                    <div className="flex items-center gap-1 rounded-md border p-1">
-                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Hand className="h-4 w-4"/></Button>
-                                        <Button variant="secondary" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Type className="h-4 w-4"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Square className="h-4 w-4"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8"><Palette className="h-4 w-4"/></Button>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-900/40">
-                                    <p className="text-muted-foreground">Whiteboard is in view-only mode.</p>
-                                    <Button variant="outline" className="mt-4" disabled>Real-time collaboration coming soon</Button>
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
-                        <TabsContent value="notes" className="flex-1 mt-2">
-                             <Card className="h-full border-dashed flex flex-col">
-                                <CardHeader className="border-b p-3">
-                                     <CardTitle className="text-lg">Shared Notes Editor</CardTitle>
-                                </CardHeader>
-                                <CardContent className="h-full flex flex-col items-center justify-center text-center p-6">
-                                     <NotebookText className="h-12 w-12 text-muted-foreground mb-4" />
-                                    <h3 className="text-xl font-semibold">Real-time Note Taking</h3>
-                                    <p className="text-muted-foreground mt-2 max-w-sm">Collaborate on notes with your group. Changes will appear in real-time for everyone.</p>
-                                    <Button variant="outline" className="mt-4" disabled>Coming Soon</Button>
-                                </CardContent>
-                            </Card>
+                            <WhiteboardTab roomId={roomId} />
                         </TabsContent>
                         <TabsContent value="aidebate" className="flex-1 mt-2"><AiDebateTab room={room} /></TabsContent>
                         <TabsContent value="focus" className="flex-1 mt-2">
