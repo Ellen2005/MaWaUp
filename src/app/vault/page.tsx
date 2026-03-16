@@ -6,12 +6,15 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Archive, Upload, MoreVertical, FileText, Trash2, Loader2, Download } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Archive, Upload, MoreVertical, FileText, Trash2, Loader2, Download, Sparkles } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
+import { mawaAssistantSummarizeExplain, MawaAssistantSummarizeExplainOutput } from '@/ai/flows/mawa-assistant-summarize-explain';
 
 type FirestoreVaultFile = {
     id: string;
@@ -34,6 +37,10 @@ export default function VaultPage() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
     const [isUploading, setIsUploading] = useState(false);
+    
+    const [analyzingFile, setAnalyzingFile] = useState<DisplayFile | null>(null);
+    const [analysisResult, setAnalysisResult] = useState<MawaAssistantSummarizeExplainOutput | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
 
     const vaultQuery = useMemo(() => {
         if (!user || !firestore) return null;
@@ -141,6 +148,20 @@ export default function VaultPage() {
         document.body.removeChild(link);
     };
 
+    const handleAnalyze = async (file: DisplayFile) => {
+        setAnalyzingFile(file);
+        setIsAnalyzing(true);
+        setAnalysisResult(null);
+        try {
+            const output = await mawaAssistantSummarizeExplain({ lectureContent: '', mediaContent: file.fileDataUrl });
+            setAnalysisResult(output);
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Analysis failed', description: 'Could not get analysis from AI.' });
+            setAnalyzingFile(null); // Close dialog on error
+        }
+        setIsAnalyzing(false);
+    };
+
     const filteredFiles = files.filter(file => 
         file.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -245,6 +266,10 @@ export default function VaultPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem onClick={() => handleAnalyze(file)}>
+                                                        <Sparkles className="mr-2 h-4 w-4" />
+                                                        Analyze with AI
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => handleDownload(file)}>
                                                         <Download className="mr-2 h-4 w-4" />
                                                         Download
@@ -268,6 +293,37 @@ export default function VaultPage() {
                     </p>
                 </CardFooter>
             </Card>
+
+            <Dialog open={!!analyzingFile} onOpenChange={(open) => !open && setAnalyzingFile(null)}>
+                <DialogContent className="sm:max-w-3xl h-[80vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle>AI Analysis of: {analyzingFile?.name}</DialogTitle>
+                        <DialogDescription>
+                            Here's a summary and explanation of key topics from your document.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="flex-1 my-4 pr-6 -mr-6">
+                        {isAnalyzing && (
+                            <div className="flex items-center justify-center h-full">
+                                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                            </div>
+                        )}
+                        {analysisResult && (
+                            <div className="space-y-6">
+                                <Card>
+                                    <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
+                                    <CardContent><p className="text-sm text-muted-foreground whitespace-pre-wrap">{analysisResult.summary}</p></CardContent>
+                                </Card>
+                                <Card>
+                                    <CardHeader><CardTitle>Explanation of Difficult Topics</CardTitle></CardHeader>
+                                    <CardContent><p className="text-sm text-muted-foreground whitespace-pre-wrap">{analysisResult.explanationOfDifficultTopics}</p></CardContent>
+                                </Card>
+                            </div>
+                        )}
+                    </ScrollArea>
+                </DialogContent>
+            </Dialog>
+
         </div>
     );
 }

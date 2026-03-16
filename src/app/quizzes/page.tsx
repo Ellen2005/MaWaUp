@@ -14,10 +14,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore } from '@/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
-type QuizState = 'config' | 'loading' | 'taking' | 'results';
+type QuizState = 'config' | 'loading' | 'confirm' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
 type QuestionType = 'multiple-choice' | 'short-answer' | 'essay' | 'fill-in-the-blank' | 'calculation' | 'reading-comprehension';
 const availableQuestionTypes: QuestionType[] = ['multiple-choice', 'short-answer', 'essay', 'fill-in-the-blank', 'calculation', 'reading-comprehension'];
@@ -183,6 +184,33 @@ function QuizConfig({ onQuizStart }: { onQuizStart: (config: QuizConfigData, qui
       </CardFooter>
     </Card>
   );
+}
+
+function ExamConfirmation({ onStart, config }: { onStart: () => void, config: QuizConfigData }) {
+    return (
+        <Card className="w-full max-w-2xl">
+            <CardHeader>
+                <CardTitle className="text-2xl">Exam Preparation: {config.topic}</CardTitle>
+                <CardDescription>You are about to begin a simulated exam.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Alert>
+                    <Clock className="h-4 w-4" />
+                    <AlertTitle>Rules</AlertTitle>
+                    <AlertDescription>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li>The exam is timed. You will have {config.duration} minutes.</li>
+                            <li>Once you start, the timer cannot be paused.</li>
+                            <li>Your results will be saved upon completion.</li>
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+            </CardContent>
+            <CardFooter>
+                <Button onClick={onStart} className="w-full">Start Exam</Button>
+            </CardFooter>
+        </Card>
+    )
 }
 
 function QuizTaker({ quiz, duration, onQuizEnd }: { quiz: DynamicQuizGenerateOutput, duration?: number, onQuizEnd: (answers: AnswerSelection, timeTaken: number) => void }) {
@@ -405,7 +433,11 @@ export default function QuizzesPage() {
     setQuizConfig(config);
     setQuizData(quiz);
     setUserAnswers({});
-    setQuizState('taking');
+    if (config.quizMode === 'exam-prep') {
+        setQuizState('confirm');
+    } else {
+        setQuizState('taking');
+    }
   };
 
   const handleQuizEnd = (answers: AnswerSelection, time: number) => {
@@ -425,6 +457,7 @@ export default function QuizzesPage() {
     <div className="flex flex-col items-center justify-center p-4 min-h-[calc(100vh-10rem)]">
       {quizState === 'config' && <QuizConfig onQuizStart={handleQuizStart} />}
       {quizState === 'loading' && <Loader2 className="h-12 w-12 animate-spin text-primary" />}
+      {quizState === 'confirm' && quizData && quizConfig && <ExamConfirmation config={quizConfig} onStart={() => setQuizState('taking')} />}
       {quizState === 'taking' && quizData && quizConfig && <QuizTaker quiz={quizData} duration={quizConfig?.duration} onQuizEnd={handleQuizEnd} />}
       {quizState === 'results' && quizData && quizConfig && <QuizResults quiz={quizData} answers={userAnswers} duration={quizConfig?.duration} timeTaken={timeTaken} config={quizConfig} onRestart={handleRestart} />}
     </div>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -16,12 +15,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { CalendarDays, PlusCircle, Book, Target, Trash2, Loader2, BookCheck, ClipboardList } from "lucide-react";
+import { Calendar as CalendarIcon, CalendarDays, PlusCircle, Book, Target, Trash2, Loader2, BookCheck, ClipboardList } from "lucide-react";
 import { Textarea } from '@/components/ui/textarea';
 import { Slider } from '@/components/ui/slider';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
 
 
 // Data Types
@@ -145,7 +146,20 @@ function AddGoalDialog({ open, onOpenChange, onGoalAdded }: { open: boolean, onO
                             <div className="space-y-2"><Label>Priority</Label><Select value={priority} onValueChange={(v: any) => setPriority(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="High">High</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Low">Low</SelectItem></SelectContent></Select></div>
                             <div className="space-y-2"><Label>Initial Progress (%)</Label><Input type="number" value={progress} min={0} max={100} onChange={e => setProgress(Number(e.target.value))} /></div>
                         </div>
-                        <div className="space-y-2"><Label>Deadline</Label><Calendar mode="single" selected={deadline} onSelect={setDeadline} className="rounded-md border"/></div>
+                        <div className="space-y-2">
+                          <Label>Deadline</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !deadline && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {deadline ? format(deadline, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                     </div>
                 </ScrollArea>
                 <DialogFooter className="mt-auto border-t pt-6 -mx-6 px-6">
@@ -191,7 +205,20 @@ function AddAssignmentDialog({ open, onOpenChange, courses }: { open: boolean, o
                         <div className="space-y-2"><Label>Title</Label><Input value={title} onChange={e => setTitle(e.target.value)} /></div>
                         <div className="space-y-2"><Label>Course</Label><Select value={courseId} onValueChange={setCourseId}><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger><SelectContent>{courses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
                         <div className="space-y-2"><Label>Status</Label><Select value={status} onValueChange={(v:any) => setStatus(v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Not Started">Not Started</SelectItem><SelectItem value="In Progress">In Progress</SelectItem><SelectItem value="Completed">Completed</SelectItem></SelectContent></Select></div>
-                        <div className="space-y-2"><Label>Deadline</Label><Calendar mode="single" selected={deadline} onSelect={setDeadline} className="rounded-md border"/></div>
+                        <div className="space-y-2">
+                          <Label>Deadline</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !deadline && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {deadline ? format(deadline, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                     </div>
                 </ScrollArea>
                 <DialogFooter className="mt-auto border-t pt-6 -mx-6 px-6">
@@ -238,7 +265,20 @@ function AddExamDialog({ open, onOpenChange, courses }: { open: boolean, onOpenC
                         <div className="space-y-2"><Label>Exam Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Midterm"/></div>
                         <div className="space-y-2"><Label>Course</Label><Select value={courseId} onValueChange={setCourseId}><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger><SelectContent>{courses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
                         <div className="space-y-2"><Label>Type</Label><Select value={type} onValueChange={(v:any) => setType(v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Midterm">Midterm</SelectItem><SelectItem value="Final">Final</SelectItem><SelectItem value="Quiz">Quiz</SelectItem></SelectContent></Select></div>
-                        <div className="space-y-2"><Label>Date</Label><Calendar mode="single" selected={date} onSelect={setDate} className="rounded-md border"/></div>
+                        <div className="space-y-2">
+                          <Label>Date</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {date ? format(date, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                     </div>
                 </ScrollArea>
                 <DialogFooter className="mt-auto border-t pt-6 -mx-6 px-6">
