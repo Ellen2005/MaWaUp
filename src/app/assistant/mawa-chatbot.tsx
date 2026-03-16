@@ -9,6 +9,9 @@ import { Loader2, Mic, MicOff, Send, Sparkles, Volume2, User, ThumbsUp, ThumbsDo
 import { useToast } from '@/hooks/use-toast';
 import { mawaTts } from '@/ai/flows/mawa-tts';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
+import { useUser, useFirestore } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+
 
 export type Message = {
   role: 'user' | 'model';
@@ -27,6 +30,9 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+
 
   const { isRecording, transcript, startRecording, stopRecording } = useSpeechToText({
     onTranscript: (text) => setInput(text),
@@ -50,6 +56,25 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
     await onSendMessage(input);
     setInput('');
     stopRecording();
+  };
+  
+  const handleFeedback = async (messageContent: string, rating: 'good' | 'bad') => {
+      if (!user || !firestore) {
+          toast({ variant: 'destructive', title: 'Please log in to leave feedback.' });
+          return;
+      }
+      try {
+          await addDoc(collection(firestore, 'feedback'), {
+              userId: user.uid,
+              messageContent,
+              rating,
+              createdAt: serverTimestamp(),
+          });
+          toast({ title: 'Feedback submitted!', description: 'Thank you for helping us improve.' });
+      } catch (error) {
+          console.error("Error submitting feedback:", error);
+          toast({ variant: 'destructive', title: 'Error', description: 'Could not submit feedback.' });
+      }
   };
 
   const handleTextToSpeech = async (text: string) => {
@@ -107,10 +132,10 @@ export function MawaChatbot({ messages, onSendMessage, isLoading }: MawaChatbotP
                             <Volume2 className="h-4 w-4 text-muted-foreground" />
                         </Button>
                         <div className="border-l h-5" />
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toast({ title: 'Feedback received!', description: 'Thank you for helping us improve.' })}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleFeedback(message.content, 'good')}>
                             <ThumbsUp className="h-4 w-4 text-muted-foreground hover:text-green-500" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toast({ title: 'Feedback received!', description: 'Thank you for helping us improve.' })}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleFeedback(message.content, 'bad')}>
                             <ThumbsDown className="h-4 w-4 text-muted-foreground hover:text-red-500" />
                         </Button>
                     </div>

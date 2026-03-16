@@ -18,7 +18,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Calendar as CalendarIcon, CalendarDays, PlusCircle, Book, Target, Trash2, Loader2, BookCheck, ClipboardList } from "lucide-react";
+import { Calendar as CalendarIcon, CalendarDays, PlusCircle, Book, Target, Trash2, Loader2, BookCheck, ClipboardList, Edit } from "lucide-react";
 import { Textarea } from '@/components/ui/textarea';
 import { Slider } from '@/components/ui/slider';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -171,6 +171,75 @@ function AddGoalDialog({ open, onOpenChange, onGoalAdded }: { open: boolean, onO
     );
 }
 
+function EditGoalDialog({ open, onOpenChange, goal }: { open: boolean, onOpenChange: (open: boolean) => void, goal: Goal | null }) {
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [title, setTitle] = useState('');
+    const [priority, setPriority] = useState<'High' | 'Medium' | 'Low'>('Medium');
+    const [deadline, setDeadline] = useState<Date | undefined>();
+    const [progress, setProgress] = useState(0);
+    const [isSaving, setIsSaving] = useState(false);
+    
+    useEffect(() => {
+        if(goal) {
+            setTitle(goal.title);
+            setPriority(goal.priority);
+            setDeadline(goal.deadline.toDate());
+            setProgress(goal.progress);
+        }
+    }, [goal]);
+
+    const handleSubmit = async () => {
+        if (!title.trim() || !deadline || !user || !firestore || !goal) return;
+        setIsSaving(true);
+        try {
+            await updateDoc(doc(firestore, 'users', user.uid, 'goals', goal.id), {
+                title, priority, deadline: Timestamp.fromDate(deadline), progress,
+            });
+            toast({ title: 'Goal Updated!' });
+            onOpenChange(false);
+        } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); }
+        setIsSaving(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
+                <DialogHeader><DialogTitle>Edit Academic Goal</DialogTitle></DialogHeader>
+                <ScrollArea className="flex-1 -mx-6 px-6">
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2"><Label>Goal</Label><Input value={title} onChange={e => setTitle(e.target.value)} /></div>
+                        <div className="space-y-2"><Label>Priority</Label><Select value={priority} onValueChange={(v: any) => setPriority(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="High">High</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Low">Low</SelectItem></SelectContent></Select></div>
+                        <div className="space-y-2">
+                          <Label>Deadline</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !deadline && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {deadline ? format(deadline, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        <div className="space-y-4 pt-2">
+                            <Label>Progress: {progress}%</Label>
+                            <Slider value={[progress]} onValueChange={(v) => setProgress(v[0])} max={100} step={5} />
+                        </div>
+                    </div>
+                </ScrollArea>
+                <DialogFooter className="mt-auto border-t pt-6 -mx-6 px-6">
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 function AddAssignmentDialog({ open, onOpenChange, courses }: { open: boolean, onOpenChange: (open: boolean) => void, courses: Course[] }) {
     const { user } = useUser();
     const firestore = useFirestore();
@@ -299,7 +368,9 @@ export default function PlannerPage() {
     const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
     const [isAddAssignmentOpen, setIsAddAssignmentOpen] = useState(false);
     const [isAddExamOpen, setIsAddExamOpen] = useState(false);
-    
+    const [isEditGoalOpen, setIsEditGoalOpen] = useState(false);
+    const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+
     // Data fetching
     const coursesQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'courses'), orderBy('createdAt', 'desc')) : null, [user, firestore]);
     const goalsQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'goals'), orderBy('deadline', 'asc')) : null, [user, firestore]);
@@ -364,6 +435,11 @@ export default function PlannerPage() {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
     };
+    
+    const handleEditGoal = (goal: Goal) => {
+        setEditingGoal(goal);
+        setIsEditGoalOpen(true);
+    };
 
     const handleUpdateAssignmentStatus = async (id: string, status: string) => {
         if (!user || !firestore) return;
@@ -392,6 +468,7 @@ export default function PlannerPage() {
         <div className="container mx-auto p-4">
             <AddCourseDialog open={isAddCourseOpen} onOpenChange={setIsAddCourseOpen} onCourseAdded={() => {}} />
             <AddGoalDialog open={isAddGoalOpen} onOpenChange={setIsAddGoalOpen} onGoalAdded={() => {}} />
+            <EditGoalDialog open={isEditGoalOpen} onOpenChange={setIsEditGoalOpen} goal={editingGoal} />
             <AddAssignmentDialog open={isAddAssignmentOpen} onOpenChange={setIsAddAssignmentOpen} courses={courses || []} />
             <AddExamDialog open={isAddExamOpen} onOpenChange={setIsAddExamOpen} courses={courses || []} />
 
@@ -467,6 +544,7 @@ export default function PlannerPage() {
                                         <div className="flex justify-between items-start"><div><p className="font-semibold">{goal.title}</p><p className="text-sm text-muted-foreground">Deadline: {format(goal.deadline.toDate(), 'PPP')}</p></div>
                                             <div className="flex items-center gap-2">
                                                 <Badge variant={goal.priority === 'High' ? 'destructive' : goal.priority === 'Medium' ? 'default' : 'secondary'}>{goal.priority}</Badge>
+                                                <Button variant="ghost" size="icon" onClick={() => handleEditGoal(goal)}><Edit className="h-4 w-4" /></Button>
                                                 <Button variant="ghost" size="icon" onClick={() => handleDelete('goals', goal.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
                                             </div></div>
                                         <div className="mt-4 flex items-center gap-4"><Progress value={goal.progress} className="w-full" /><span className="text-sm font-semibold">{goal.progress}%</span></div>

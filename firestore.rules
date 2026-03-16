@@ -15,6 +15,11 @@ service cloud.firestore {
     match /usersByEmail/{email} {
         allow read: if isLoggedIn();
     }
+    
+    // Allow any logged-in user to submit feedback
+    match /feedback/{feedbackId} {
+      allow create: if isLoggedIn();
+    }
 
     // Secure conversations so only members can access them
     match /conversations/{conversationId} {
@@ -79,5 +84,3 @@ service cloud.firestore {
     }
   }
 }
-
-    

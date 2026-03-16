@@ -596,6 +596,28 @@
         "score",
         "createdAt"
       ]
+    },
+    "feedback": {
+      "title": "Feedback",
+      "description": "Feedback on AI responses.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "messageContent": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["good", "bad"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "messageContent", "rating", "createdAt"]
     }
   },
   "auth": {
@@ -711,8 +733,12 @@
         "$ref": "#/backend/entities/studyRoomFocus"
       },
       "description": "Stores the state of the shared Pomodoro timer for a study room."
+    },
+    "/feedback/{feedbackId}": {
+        "schema": {
+            "$ref": "#/backend/entities/feedback"
+        },
+        "description": "Stores user feedback on AI interactions."
     }
   }
 }
-
-    
