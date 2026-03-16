@@ -40,6 +40,9 @@ export default function SignupPage() {
       await setDoc(doc(firestore, "users", user.uid), {
           name: name,
           email: user.email,
+          level: 1,
+          xp: 0,
+          badges: [],
       });
 
       // Create the essential email-to-UID lookup document

@@ -5,10 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
-import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain, Flame, Target } from 'lucide-react';
+import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain, Flame, Target, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
+
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -171,6 +174,8 @@ function LearningHabitTracker({ streak, todaySessions }: { streak: number, today
 }
 
 export default function FocusPage() {
+    const { user } = useUser();
+    const firestore = useFirestore();
     const [mode, setMode] = useState<TimerMode>('work');
     const [timeLeft, setTimeLeft] = useState(timeSettings.work);
     const [isRunning, setIsRunning] = useState(false);
@@ -208,7 +213,9 @@ export default function FocusPage() {
         if (intervalRef.current) clearInterval(intervalRef.current);
     };
     
-    const updateStats = useCallback(() => {
+    const updateStats = useCallback(async () => {
+        if (!user || !firestore) return;
+
         const today = new Date().toDateString();
         const yesterday = new Date(Date.now() - 864e5).toDateString();
         
@@ -236,7 +243,40 @@ export default function FocusPage() {
                 todaySessions: newTodaySessions
             };
         });
-    }, [setStats, toast]);
+
+        // Award XP
+        const XP_PER_SESSION = 25;
+        try {
+            const userRef = doc(firestore, 'users', user.uid);
+            const userSnap = await getDoc(userRef);
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                const currentLevel = userData.level || 1;
+                const currentXp = userData.xp || 0;
+                const xpForNextLevel = 100 * currentLevel;
+                const newXp = currentXp + XP_PER_SESSION;
+
+                if (newXp >= xpForNextLevel) {
+                    await updateDoc(userRef, {
+                        xp: newXp - xpForNextLevel,
+                        level: increment(1)
+                    });
+                    toast({
+                        title: "🎉 Level Up!",
+                        description: `You've reached Level ${currentLevel + 1}! Keep up the great work.`
+                    });
+                } else {
+                    await updateDoc(userRef, { xp: newXp });
+                }
+                toast({
+                    title: `+${XP_PER_SESSION} XP`,
+                    description: "For completing a focus session!"
+                });
+            }
+        } catch (e) {
+            console.error("Failed to award XP:", e);
+        }
+    }, [user, firestore, setStats, toast]);
 
     useEffect(() => {
         if (isRunning) {

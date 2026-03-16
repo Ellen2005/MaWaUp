@@ -11,12 +11,12 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart } from 'lucide-react';
+import { Loader2, BrainCircuit, Wand2, CheckCircle, XCircle, Clock, Upload, FileText, BarChart, Award } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore } from '@/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, getDoc, doc, updateDoc, increment } from 'firebase/firestore';
 
 type QuizState = 'config' | 'loading' | 'confirm' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
@@ -335,11 +335,39 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
     if (user && firestore && answerableQuestions.length > 0) {
       const saveResult = async () => {
         try {
-          await addDoc(collection(firestore, 'users', user.uid, 'quizResults'), {
-            topic: config.topic || 'Custom Quiz',
-            score: percentage,
-            createdAt: serverTimestamp(),
-          });
+            const userRef = doc(firestore, 'users', user.uid);
+            await addDoc(collection(firestore, 'users', user.uid, 'quizResults'), {
+                topic: config.topic || 'Custom Quiz',
+                score: percentage,
+                createdAt: serverTimestamp(),
+            });
+
+            // Award XP
+            const userSnap = await getDoc(userRef);
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                const currentLevel = userData.level || 1;
+                const currentXp = userData.xp || 0;
+                const xpForNextLevel = 100 * currentLevel;
+                const newXp = currentXp + percentage; // Award XP equal to score
+
+                if (newXp >= xpForNextLevel) {
+                    await updateDoc(userRef, {
+                        xp: newXp - xpForNextLevel,
+                        level: increment(1)
+                    });
+                    toast({
+                        title: "🎉 Level Up!",
+                        description: `You've reached Level ${currentLevel + 1}! Keep up the great work.`
+                    });
+                } else {
+                    await updateDoc(userRef, { xp: newXp });
+                }
+                 toast({
+                    title: `+${percentage} XP`,
+                    description: "For completing a quiz!"
+                });
+            }
         } catch (error) {
           console.error("Failed to save quiz result:", error);
           toast({ variant: 'destructive', title: 'Could not save quiz result' });
@@ -347,6 +375,7 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
       };
       saveResult();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, firestore, percentage, config.topic, answerableQuestions.length, toast]);
 
 

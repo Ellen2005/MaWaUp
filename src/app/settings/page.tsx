@@ -1,7 +1,7 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
-import { Settings, User, Bell, Palette, Loader2 } from "lucide-react";
+import { Settings, User, Bell, Palette, Loader2, Award } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,10 +10,19 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
-import { useUser, useFirestore, useAuth } from '@/firebase';
+import { useUser, useFirestore, useAuth, useDoc } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
+import { Progress } from '@/components/ui/progress';
+
+type UserProfile = {
+    name: string;
+    email: string;
+    level: number;
+    xp: number;
+    badges: string[];
+}
 
 export default function SettingsPage() {
     const { toast } = useToast();
@@ -23,6 +32,9 @@ export default function SettingsPage() {
     const firestore = useFirestore();
     const auth = useAuth();
     
+    const userDocRef = useMemo(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+    const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+
     const [name, setName] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [notifications, setNotifications] = useState({
@@ -77,13 +89,18 @@ export default function SettingsPage() {
         setNotifications(prev => ({ ...prev, [id]: checked }));
     };
 
-    if (isUserLoading || !user) {
+    const isLoading = isUserLoading || isProfileLoading;
+    
+    if (isLoading || !user || !userProfile) {
         return (
             <div className="flex justify-center items-center h-full min-h-[calc(100vh-10rem)]">
                 <Loader2 className="h-8 w-8 animate-spin" />
             </div>
         )
     }
+
+    const xpForNextLevel = 100 * (userProfile.level || 1);
+    const xpProgress = userProfile.xp ? (userProfile.xp / xpForNextLevel) * 100 : 0;
 
     return (
     <div className="container mx-auto p-4 max-w-4xl">
@@ -99,7 +116,7 @@ export default function SettingsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><User /> Profile</CardTitle>
-                    <CardDescription>Update your personal information.</CardDescription>
+                    <CardDescription>Update your personal information and view your progress.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="flex items-center gap-6">
@@ -107,6 +124,11 @@ export default function SettingsPage() {
                             <AvatarImage src={user.photoURL || undefined} />
                             <AvatarFallback>{name.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
                         </Avatar>
+                        <div className="flex-1">
+                            <Label>Level {userProfile.level || 1}</Label>
+                            <Progress value={xpProgress} className="mt-2" />
+                            <p className="text-sm text-muted-foreground mt-1 text-right">{userProfile.xp || 0} / {xpForNextLevel} XP</p>
+                        </div>
                     </div>
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -120,6 +142,18 @@ export default function SettingsPage() {
                     </div>
                 </CardContent>
             </Card>
+            
+            {/* Gamification */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Award /> Badges & Achievements</CardTitle>
+                    <CardDescription>View the badges you have earned on your learning journey.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground text-center py-8">Your earned badges will appear here. Keep learning to unlock them!</p>
+                </CardContent>
+            </Card>
+
 
             {/* Preferences */}
             <Card>
