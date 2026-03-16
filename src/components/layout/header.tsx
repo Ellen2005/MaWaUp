@@ -27,6 +27,7 @@ const pageTitles: { [key: string]: string } = {
   '/study-rooms': 'Study Rooms',
   '/library': 'Resource Library',
   '/analytics': 'Progress Analytics',
+  '/digital-literacy': 'Digital Literacy Hub',
   '/settings': 'Settings',
   '/messages': 'Messages',
   '/focus': 'Focus Zone',

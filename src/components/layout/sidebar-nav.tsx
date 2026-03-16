@@ -13,6 +13,7 @@ import {
 import {
   AreaChart,
   Archive,
+  BookOpen,
   BrainCircuit,
   CalendarDays,
   GraduationCap,
@@ -40,6 +41,7 @@ const navItems = [
   { href: '/study-rooms', label: 'Study Rooms', icon: UsersRound },
   { href: '/library', label: 'Resource Library', icon: Library },
   { href: '/analytics', label: 'Progress Analytics', icon: AreaChart },
+  { href: '/digital-literacy', label: 'Digital Literacy', icon: BookOpen },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/inbox', label: 'Inbox', icon: Mail },
   { href: '/focus', label: 'Focus Zone', icon: Zap },
