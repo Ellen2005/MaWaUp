@@ -5,8 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
-import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain } from 'lucide-react';
+import { Play, Pause, RefreshCw, Volume2, VolumeX, Zap, Coffee, Brain, Flame, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -142,15 +143,47 @@ function playAlarm() {
     });
 }
 
+function LearningHabitTracker({ streak, todaySessions }: { streak: number, todaySessions: number }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Learning Habits</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between p-3 bg-muted rounded-md">
+            <div className="flex items-center gap-2">
+                <Flame className="h-5 w-5 text-orange-500"/>
+                <p className="font-semibold">Study Streak</p>
+            </div>
+            <p className="font-bold text-lg">{streak} Day{streak !== 1 && 's'}</p>
+        </div>
+         <div className="flex items-center justify-between p-3 bg-muted rounded-md">
+            <div className="flex items-center gap-2">
+                <Target className="h-5 w-5 text-blue-500"/>
+                <p className="font-semibold">Today's Sessions</p>
+            </div>
+            <p className="font-bold text-lg">{todaySessions}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function FocusPage() {
     const [mode, setMode] = useState<TimerMode>('work');
     const [timeLeft, setTimeLeft] = useState(timeSettings.work);
     const [isRunning, setIsRunning] = useState(false);
-    const [sessions, setSessions] = useState(0);
+    const [sessionsInView, setSessionsInView] = useState(0); // For the current view session
     const [volume, setVolume] = useState(50);
     const [isMuted, setIsMuted] = useState(false);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const { activeSound, playSound } = useAmbientSound(isMuted ? 0 : volume);
+    
+    const [stats, setStats] = useLocalStorage('mawaup-focus-stats', {
+        streak: 0,
+        lastSessionDate: null as string | null,
+        todaySessions: 0,
+    });
 
     const config = modeConfig[mode];
     const totalTime = timeSettings[mode];
@@ -172,6 +205,27 @@ export default function FocusPage() {
         setIsRunning(false);
         if (intervalRef.current) clearInterval(intervalRef.current);
     };
+    
+    const updateStats = useCallback(() => {
+        const today = new Date().toDateString();
+        const yesterday = new Date(Date.now() - 864e5).toDateString();
+        
+        setStats(prev => {
+            const isNewDay = prev.lastSessionDate !== today;
+            const isContinuingStreak = prev.lastSessionDate === yesterday;
+
+            let newStreak = prev.streak;
+            if (isNewDay) {
+                newStreak = isContinuingStreak ? prev.streak + 1 : 1;
+            }
+
+            return {
+                streak: newStreak,
+                lastSessionDate: today,
+                todaySessions: isNewDay ? 1 : prev.todaySessions + 1
+            };
+        });
+    }, [setStats]);
 
     useEffect(() => {
         if (isRunning) {
@@ -181,7 +235,10 @@ export default function FocusPage() {
                         clearInterval(intervalRef.current!);
                         setIsRunning(false);
                         playAlarm();
-                        if (mode === 'work') setSessions(s => s + 1);
+                        if (mode === 'work') {
+                           setSessionsInView(s => s + 1);
+                           updateStats();
+                        }
                         return 0;
                     }
                     return prev - 1;
@@ -193,12 +250,15 @@ export default function FocusPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [isRunning, mode]);
+    }, [isRunning, mode, updateStats]);
 
     // Circumference for SVG circle
     const radius = 120;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference - (progress / 100) * circumference;
+    
+    const todayString = new Date().toDateString();
+    const currentTodaySessions = stats.lastSessionDate === todayString ? stats.todaySessions : 0;
 
     return (
         <div className="container mx-auto p-4 max-w-4xl">
@@ -206,7 +266,7 @@ export default function FocusPage() {
                 <Brain className="h-16 w-16 text-primary mx-auto mb-4" />
                 <h1 className="text-4xl font-bold tracking-tight">Focus Zone</h1>
                 <p className="text-lg text-muted-foreground mt-2">
-                    Stay productive with the Pomodoro technique.
+                    Stay productive with the Pomodoro technique and track your learning habits.
                 </p>
             </div>
 
@@ -283,7 +343,7 @@ export default function FocusPage() {
                                     {isRunning ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
                                 </Button>
                                 <Badge variant="outline" className="h-12 px-4 text-sm">
-                                    🍅 {sessions}
+                                    🍅 {sessionsInView}
                                 </Badge>
                             </div>
                         </CardContent>
@@ -292,6 +352,7 @@ export default function FocusPage() {
 
                 {/* Ambient Sound & Volume */}
                 <div className="space-y-4">
+                    <LearningHabitTracker streak={stats.streak} todaySessions={currentTodaySessions} />
                     <Card>
                         <CardHeader className="pb-3">
                             <CardTitle className="text-base">Ambient Sound</CardTitle>
@@ -343,17 +404,6 @@ export default function FocusPage() {
                         </CardContent>
                     </Card>
 
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">Session Guide</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm text-muted-foreground space-y-2">
-                            <p>🍅 Work for <strong>25 minutes</strong></p>
-                            <p>☕ Take a <strong>5 min</strong> break</p>
-                            <p>🔄 After <strong>4 sessions</strong>, take a long break</p>
-                            <p>🔔 An alarm will sound when time's up</p>
-                        </CardContent>
-                    </Card>
                 </div>
             </div>
         </div>
