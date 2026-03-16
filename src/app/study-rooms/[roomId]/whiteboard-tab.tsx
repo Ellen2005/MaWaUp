@@ -7,6 +7,7 @@ import { useUser, useFirestore, useDoc } from '@/firebase';
 import { doc, setDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
+import { useTheme } from 'next-themes';
 
 type Point = { x: number; y: number };
 type Path = { id: string; color: string; points: Point[]; lineWidth: number };
@@ -24,12 +25,12 @@ const colors = ['#000000', '#EF4444', '#3B82F6', '#22C55E', '#F97316', '#A855F7'
 export function WhiteboardTab({ roomId }: { roomId: string }) {
   const { user } = useUser();
   const firestore = useFirestore();
+  const { resolvedTheme } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drawing, setDrawing] = useState(false);
   const [color, setColor] = useState('#000000');
   const [currentPath, setCurrentPath] = useState<Path | null>(null);
   const [tool, setTool] = useState<Tool>('pencil');
-  const [bgColor, setBgColor] = useState('#ffffff');
   const [textInput, setTextInput] = useState({ x: 0, y: 0, value: '', isVisible: false });
 
   const whiteboardRef = useMemo(() => {
@@ -38,6 +39,12 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   }, [firestore, roomId]);
 
   const { data: whiteboardState, isLoading } = useDoc<WhiteboardState>(whiteboardRef);
+  
+  const eraserColor = useMemo(() => {
+    // Manually specify colors to avoid issues with computed styles
+    return resolvedTheme === 'dark' ? '#1F2937' : '#FFFFFF';
+  }, [resolvedTheme]);
+
 
   const redrawCanvas = useCallback((state: WhiteboardState | null) => {
     const canvas = canvasRef.current;
@@ -72,18 +79,36 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
     });
 
   }, []);
+  
+  // Effect to cancel text input when tool changes
+  useEffect(() => {
+    setTextInput({ x: 0, y: 0, value: '', isVisible: false });
+  }, [tool]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas) {
       const parent = canvas.parentElement;
       if (parent) {
-        canvas.width = parent.clientWidth;
-        canvas.height = parent.clientHeight;
+        // Debounce resize to avoid performance issues
+        let resizeTimer: NodeJS.Timeout;
+        const handleResize = () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (parent.clientWidth > 0 && parent.clientHeight > 0) {
+                    canvas.width = parent.clientWidth;
+                    canvas.height = parent.clientHeight;
+                    redrawCanvas(whiteboardState);
+                }
+            }, 100);
+        };
+        window.addEventListener('resize', handleResize);
+        handleResize(); // Initial size set
+
+        return () => window.removeEventListener('resize', handleResize);
       }
-      setBgColor(window.getComputedStyle(canvas).backgroundColor || '#ffffff');
     }
-  }, []);
+  }, [whiteboardState, redrawCanvas]);
   
   useEffect(() => {
     let combinedState = whiteboardState ? { ...whiteboardState } : { paths: [], texts: [] };
@@ -91,7 +116,7 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
         combinedState.paths = [...(combinedState.paths || []), currentPath];
     }
     redrawCanvas(combinedState);
-}, [whiteboardState, currentPath, redrawCanvas]);
+  }, [whiteboardState, currentPath, redrawCanvas]);
 
 
   const getPoint = (e: React.MouseEvent | React.TouchEvent): Point => {
@@ -111,6 +136,11 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   };
 
   const handleMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
+    if (textInput.isVisible) {
+      handleTextConfirm();
+      return;
+    }
+
     if (tool === 'text') {
         const point = getPoint(e);
         setTextInput({ x: point.x, y: point.y, value: '', isVisible: true });
@@ -121,7 +151,7 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
     const point = getPoint(e);
     const newPath: Path = {
       id: `${user?.uid}-${Date.now()}`,
-      color: tool === 'eraser' ? bgColor : color,
+      color: tool === 'eraser' ? eraserColor : color,
       points: [point],
       lineWidth: tool === 'eraser' ? 20 : 2
     };
@@ -216,16 +246,14 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
                     width: '200px',
                     height: 'auto',
                     minHeight: '40px',
-                    background: 'transparent',
+                    background: 'rgba(255, 255, 255, 0.8)',
                     border: '1px dashed #ccc',
                     fontSize: '16px',
                 }}
-                className="z-20"
+                className="z-20 dark:bg-black/80 dark:text-white"
             />
         )}
       </CardContent>
     </Card>
   );
 }
-
-    
