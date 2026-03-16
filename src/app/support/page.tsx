@@ -39,6 +39,22 @@ const faqItems = [
     {
         question: "Is there a mobile app?",
         answer: "A dedicated mobile app is on our roadmap. For now, the web application is fully responsive and works great on mobile browsers."
+    },
+    {
+        question: "What is Digital Literacy and why is it important?",
+        answer: "Digital literacy is the ability to find, evaluate, create, and communicate information using digital technologies. It's more than just knowing how to use a computer; it involves critical thinking, online safety, and understanding how the digital world works. In academics, it's crucial for conducting effective research, collaborating with peers, and presenting your findings in a modern format. It is also a key skill for almost every career today."
+    },
+    {
+        question: "How can I find reliable sources for my research? (The CRAAP Test)",
+        answer: "When evaluating online sources, use the CRAAP test to determine credibility:\n\n- **Currency:** When was the information published or updated? Is it recent enough for your topic?\n- **Relevance:** Does the information relate to your topic and answer your question? Who is the intended audience?\n- **Authority:** Who is the author or publisher? What are their credentials? Are they an expert in the field?\n- **Accuracy:** Where does the information come from? Is it supported by evidence? Can you verify it from other sources? Are there spelling or grammatical errors?\n- **Purpose:** Why was the information created? Is it to inform, teach, sell, entertain, or persuade? Is it fact, opinion, or propaganda? Are there any biases?"
+    },
+    {
+        question: "Which websites are good for academic research?",
+        answer: "While general search engines are a starting point, academic databases are more reliable. Here are some highly recommended sources:\n\n- **Google Scholar:** A search engine specifically for scholarly literature.\n- **JSTOR:** A digital library containing academic journals, books, and primary sources.\n- **PubMed:** A database for biomedical and life sciences literature.\n- **IEEE Xplore:** A resource for engineering, computer science, and technology research.\n- **ScienceDirect:** A leading platform for peer-reviewed scientific and medical research.\n- **Project Gutenberg:** A library of over 60,000 free eBooks whose copyrights have expired.\n- **Your University Library's Online Portal:** This is often the best resource, providing free access to many paid academic databases."
+    },
+    {
+        question: "How can I spot misinformation or fake news?",
+        answer: "Be a critical consumer of information. Here are a few tips:\n\n1. **Consider the Source:** Click away from the story to investigate the site, its mission, and its contact info.\n2. **Check the Author:** Do a quick search on the author. Are they credible? Are they real?\n3. **Look for Supporting Sources:** Click on links and check if the information presented actually supports the story.\n4. **Check the Date:** Old news stories can be reposted and made to seem current.\n5. **Watch for Unprofessional Design:** Many fake news sites have poor design, spelling mistakes, or use all caps.\n6. **Ask the Experts:** Consult a librarian or your instructor if you're unsure about a source's credibility."
     }
 ];
 
