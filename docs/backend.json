@@ -220,6 +220,21 @@
         "fileDataUrl"
       ]
     },
+     "studyRoomFile": {
+      "title": "Study Room File",
+      "description": "A file shared within a study room.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "size": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "fileDataUrl": { "type": "string", "format": "uri" },
+        "uploaderId": { "type": "string" },
+        "uploaderName": { "type": "string" }
+    },
+      "required": ["name", "type", "size", "createdAt", "fileDataUrl", "uploaderId", "uploaderName"]
+    },
     "resource": {
       "title": "Resource",
       "description": "A resource in the community library.",
@@ -721,6 +736,12 @@
         "$ref": "#/backend/entities/studyRoomMessage"
       },
       "description": "Stores chat messages for a specific study room."
+    },
+    "/studyRooms/{roomId}/files/{fileId}": {
+        "schema": {
+            "$ref": "#/backend/entities/studyRoomFile"
+        },
+        "description": "Stores files shared in a specific study room."
     },
     "/studyRooms/{roomId}/debate/singleton": {
       "schema": {

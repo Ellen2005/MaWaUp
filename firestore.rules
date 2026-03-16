@@ -73,6 +73,11 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read, create: if isMember();
       }
+
+      // Only room members can read or write files
+      match /files/{fileId} {
+        allow read, create: if isMember();
+      }
       
       match /debate/singleton {
         allow read, write: if isMember();

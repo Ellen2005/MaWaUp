@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, ChangeEvent } from 'react';
 import { useParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { mawaChatbot } from '@/ai/flows/mawa-chatbot';
 import { useToast } from '@/hooks/use-toast';
 import {
   Voicemail, Mic, MicOff, Video, VideoOff, PhoneOff, Send, Users, NotebookText, FilePenLine, Bot,
-  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Play, Pause, RefreshCw
+  MessageCircle, Star, Brain, Loader2, Zap, Hand, Pencil, Square, Type, Palette, Play, Pause, RefreshCw, FolderArchive, Upload, Download
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
 import { doc, getDoc, collection, query, orderBy, addDoc, setDoc, serverTimestamp, Timestamp, updateDoc, deleteDoc } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type DebateMessage = {
     role: 'user' | 'model';
@@ -57,6 +58,17 @@ type StudyRoom = {
     adminId: string;
     members: string[];
 };
+
+type StudyRoomFile = {
+    id: string;
+    name: string;
+    type: string;
+    size: number;
+    createdAt: Timestamp;
+    fileDataUrl: string;
+    uploaderId: string;
+    uploaderName: string;
+}
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
 type StudyRoomFocus = {
@@ -301,7 +313,7 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
         return () => clearInterval(timer);
     }, [focusState, isAdmin, focusRef, playAlarm]);
 
-    const handleTimerAction = (action: 'start' | 'pause' | 'reset') => {
+    const handleTimerAction = async (action: 'start' | 'pause' | 'reset') => {
         if (!isAdmin || !focusRef) return;
         const currentMode = focusState?.mode || 'work';
         const duration = focusTimeSettings[currentMode];
@@ -309,21 +321,21 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
         switch (action) {
             case 'start':
                 const endTime = Timestamp.fromMillis(Date.now() + duration * 1000);
-                setDoc(focusRef, { isRunning: true, endTime, mode: currentMode, duration }, { merge: true });
+                await setDoc(focusRef, { isRunning: true, endTime, mode: currentMode, duration }, { merge: true });
                 break;
             case 'pause':
-                setDoc(focusRef, { isRunning: false }, { merge: true });
+                await setDoc(focusRef, { isRunning: false }, { merge: true });
                 break;
             case 'reset':
-                setDoc(focusRef, { isRunning: false, duration, mode: currentMode, endTime: null }, { merge: true });
+                await setDoc(focusRef, { isRunning: false, duration, mode: currentMode, endTime: null }, { merge: true });
                 break;
         }
     };
     
-    const handleModeChange = (newMode: TimerMode) => {
+    const handleModeChange = async (newMode: TimerMode) => {
         if (!isAdmin || !focusRef) return;
         const duration = focusTimeSettings[newMode];
-        setDoc(focusRef, { isRunning: false, duration, mode: newMode, endTime: null });
+        await setDoc(focusRef, { isRunning: false, duration, mode: newMode, endTime: null }, { merge: true });
     };
 
     if (isLoading) return <Card className="h-full flex items-center justify-center"><Loader2 className="animate-spin h-8 w-8"/></Card>;
@@ -359,6 +371,118 @@ function FocusZoneTab({ room, user }: { room: StudyRoom; user: any }) {
                          <div className="h-12 w-12"/>
                     </div>
                 ) : <p className="text-muted-foreground text-sm h-14">Only the room admin can control the timer.</p>}
+            </CardContent>
+        </Card>
+    );
+}
+
+function StudyRoomFilesTab({ room, user }: { room: StudyRoom; user: any }) {
+    const { roomId } = useParams() as { roomId: string };
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [isUploading, setIsUploading] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const filesQuery = useMemo(() => {
+        if (!firestore || !roomId) return null;
+        return query(collection(firestore, 'studyRooms', roomId, 'files'), orderBy('createdAt', 'desc'));
+    }, [firestore, roomId]);
+
+    const { data: files, isLoading } = useCollection<StudyRoomFile>(filesQuery);
+
+    const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+        if (!user || !firestore || !roomId) return;
+
+        const uploadedFile = e.target.files?.[0];
+        if (!uploadedFile) return;
+
+        setIsUploading(true);
+
+        if (uploadedFile.size > 10 * 1024 * 1024) { // 10MB limit
+            toast({ variant: "destructive", title: "File too large", description: "Please upload a file smaller than 10MB." });
+            setIsUploading(false);
+            return;
+        }
+
+        try {
+            const fileDataUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (loadEvent) => resolve(loadEvent.target?.result as string);
+                reader.onerror = (error) => reject(error);
+                reader.readAsDataURL(uploadedFile);
+            });
+
+            const newFile = {
+                name: uploadedFile.name,
+                type: uploadedFile.type,
+                size: uploadedFile.size,
+                createdAt: serverTimestamp(),
+                fileDataUrl: fileDataUrl,
+                uploaderId: user.uid,
+                uploaderName: user.displayName || 'Anonymous',
+            };
+
+            await addDoc(collection(firestore, 'studyRooms', roomId, 'files'), newFile);
+            toast({ title: 'File uploaded!', description: `${uploadedFile.name} is now shared with the room.` });
+
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Upload failed', description: error.message });
+        } finally {
+            setIsUploading(false);
+            if(fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
+    
+    const handleDownload = (file: StudyRoomFile) => {
+        const link = document.createElement('a');
+        link.href = file.fileDataUrl;
+        link.download = file.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    return (
+        <Card className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Shared Files</CardTitle>
+                <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                    Upload File
+                </Button>
+                <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Uploaded by</TableHead>
+                            <TableHead>Size</TableHead>
+                            <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {isLoading ? (
+                            <TableRow><TableCell colSpan={4} className="text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></TableCell></TableRow>
+                        ) : files && files.length > 0 ? (
+                            files.map(file => (
+                                <TableRow key={file.id}>
+                                    <TableCell className="font-medium">{file.name}</TableCell>
+                                    <TableCell>{file.uploaderName}</TableCell>
+                                    <TableCell>{(file.size / 1024 / 1024).toFixed(2)} MB</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button variant="ghost" size="sm" onClick={() => handleDownload(file)}>
+                                            <Download className="h-4 w-4" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow><TableCell colSpan={4} className="text-center h-24">No files have been shared yet.</TableCell></TableRow>
+                        )}
+                    </TableBody>
+                </Table>
             </CardContent>
         </Card>
     );
@@ -599,10 +723,14 @@ export default function StudyRoomPage() {
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 overflow-hidden">
                 <div className="lg:col-span-3 h-full flex flex-col">
                     <Tabs defaultValue="session" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-5">
+                        <TabsList className="grid w-full grid-cols-6">
                             <TabsTrigger value="session">
                                 <Video className="h-5 w-5 md:mr-2" />
                                 <span className="hidden md:inline">Session</span>
+                            </TabsTrigger>
+                             <TabsTrigger value="files">
+                                <FolderArchive className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">Files</span>
                             </TabsTrigger>
                             <TabsTrigger value="whiteboard">
                                 <FilePenLine className="h-5 w-5 md:mr-2" />
@@ -638,6 +766,9 @@ export default function StudyRoomPage() {
                                     </div>
                                 </CardContent>
                              </Card>
+                        </TabsContent>
+                         <TabsContent value="files" className="flex-1 mt-2">
+                            <StudyRoomFilesTab room={room} user={user} />
                         </TabsContent>
                         <TabsContent value="whiteboard" className="flex-1 mt-2">
                              <Card className="h-full border-dashed flex flex-col">
