@@ -2,7 +2,7 @@
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { BookOpen, Search, ShieldCheck, Cpu, Briefcase, Sparkles, UserCheck,Youtube, Twitter, Reddit, Bot } from "lucide-react";
+import { BookOpen, Search, ShieldCheck, Cpu, Briefcase, Sparkles, UserCheck,Youtube, Twitter, Reddit, Bot, HardDrive } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -37,6 +37,17 @@ const literacyModules = [
             { q: "What is phishing and how do I spot it?", a: "Phishing is a scam where an attacker pretends to be a legitimate company (like your bank or Google) to trick you into giving them your password or financial information. \n\nRed flags:\n- Urgent or threatening language ('Your account will be suspended!').\n- Generic greetings ('Dear Customer').\n- Spelling and grammar mistakes.\n- Suspicious sender email addresses (hover over the 'From' name to see the real address).\n- Links that lead to a different URL than what's displayed." },
             { q: "Why is Two-Factor Authentication (2FA) important?", a: "2FA adds a second layer of security to your accounts. Even if a scammer steals your password, they can't log in without the second factor (like a code from your phone). You should enable 2FA on all important accounts, especially email and banking." },
             { q: "How can I protect my privacy online?", a: "Your data is valuable. Protect it by:\n- Limiting what you share: Be careful what you post on social media.\n- Reviewing privacy settings: Go through the privacy settings on Facebook, Google, and other services and set them to your comfort level.\n- Using a VPN (Virtual Private Network): A VPN encrypts your internet traffic, making it harder for others to snoop on your activity, especially on public Wi-Fi."}
+        ]
+    },
+    {
+        title: "Basic Device Care & Troubleshooting",
+        icon: <HardDrive className="h-5 w-5" />,
+        content: "Learn how to keep your devices running smoothly and solve common problems. A little maintenance goes a long way in preventing major issues.",
+        faqs: [
+            { q: "Why is my computer or phone so slow?", a: "There are several common reasons for slowdowns:\n- Too many apps open: Close any applications you are not actively using.\n- Too many browser tabs: Each tab uses memory. Bookmark and close tabs you don't need right now.\n- Low disk space: Your device needs some free space to operate efficiently. Try to keep at least 15% of your storage free.\n- Needs a restart: Restarting your device clears out temporary files and can solve many issues. Try to restart at least once every few days." },
+            { q: "What should I do if an app freezes or is not responding?", a: "You can 'force quit' the application. \n- On Windows: Press Ctrl + Alt + Delete and open Task Manager. Find the unresponsive app in the list, select it, and click 'End Task'.\n- On Mac: Press Option + Command + Esc. Select the app from the list and click 'Force Quit'.\n- On smartphones: You can usually swipe up from the bottom of the screen to see all open apps and then swipe away the one that has frozen." },
+            { q: "Why is it important to keep my software updated?", a: "Software updates are crucial for two main reasons:\n- Security: Updates often include patches for security vulnerabilities that could be exploited by hackers.\n- Functionality: Updates provide new features and fix bugs, making your apps and operating system work better." },
+            { q: "How can I back up my important files?", a: "Having a backup means you will not lose your important work if your device is lost, stolen, or broken. The 3-2-1 rule is a good strategy:\n- 3 copies of your data.\n- 2 different storage types (e.g., your computer's hard drive and an external hard drive).\n- 1 copy off-site (e.g., a cloud storage service).\n\nEasy options include:\n- Cloud Storage: Use services like Google Drive, Dropbox, or OneDrive to automatically sync your important folders to the cloud.\n- External Hard Drive: Regularly copy your files to an external drive. Operating systems like Windows (File History) and macOS (Time Machine) have built-in tools for this."}
         ]
     },
      {

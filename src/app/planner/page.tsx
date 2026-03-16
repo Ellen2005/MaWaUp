@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Slider } from '@/components/ui/slider';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Calendar } from '@/components/ui/calendar';
 
 
 // Data Types
@@ -155,12 +156,7 @@ function AddGoalDialog({ open, onOpenChange, onGoalAdded }: { open: boolean, onO
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Input
-                                    type="date"
-                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
-                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
-                                    className="block w-full"
-                                />
+                               <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -225,12 +221,7 @@ function EditGoalDialog({ open, onOpenChange, goal }: { open: boolean, onOpenCha
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Input
-                                    type="date"
-                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
-                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
-                                    className="block w-full"
-                                />
+                               <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -293,12 +284,7 @@ function AddAssignmentDialog({ open, onOpenChange, courses }: { open: boolean, o
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Input
-                                    type="date"
-                                    value={deadline ? format(deadline, 'yyyy-MM-dd') : ''}
-                                    onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : undefined)}
-                                    className="block w-full"
-                                />
+                               <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
                             </PopoverContent>
                           </Popover>
                         </div>
@@ -358,12 +344,7 @@ function AddExamDialog({ open, onOpenChange, courses }: { open: boolean, onOpenC
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Input
-                                    type="date"
-                                    value={date ? format(date, 'yyyy-MM-dd') : ''}
-                                    onChange={(e) => setDate(e.target.value ? new Date(e.target.value) : undefined)}
-                                    className="block w-full"
-                                />
+                               <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
                             </PopoverContent>
                           </Popover>
                         </div>

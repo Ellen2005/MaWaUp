@@ -82,7 +82,9 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   
   // Effect to cancel text input when tool changes
   useEffect(() => {
-    setTextInput({ x: 0, y: 0, value: '', isVisible: false });
+    if (tool !== 'text') {
+      setTextInput({ x: 0, y: 0, value: '', isVisible: false });
+    }
   }, [tool]);
 
   useEffect(() => {
@@ -246,11 +248,9 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
                     width: '200px',
                     height: 'auto',
                     minHeight: '40px',
-                    background: 'rgba(255, 255, 255, 0.8)',
-                    border: '1px dashed #ccc',
                     fontSize: '16px',
                 }}
-                className="z-20 dark:bg-black/80 dark:text-white"
+                className="z-20 bg-background/80 border-primary border-dashed"
             />
         )}
       </CardContent>
