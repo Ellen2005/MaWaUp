@@ -1,3 +1,4 @@
+
 'use client';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -9,23 +10,25 @@ const literacyModules = [
     {
         title: "Digital Basics",
         icon: <Cpu className="h-5 w-5" />,
-        content: "Understanding computers, operating systems, file management, and how the internet works. Learn to effectively use tools like Google Docs and Microsoft Word.",
+        content: "Understanding the fundamental concepts of computers, operating systems, file management, and how the internet works. This module is your first step to becoming confident with technology.",
         faqs: [
-            { q: "What is an Operating System?", a: "An Operating System (OS) is the most important software that runs on a computer. It manages the computer's memory and processes, as well as all of its software and hardware (e.g., Windows, macOS, Android)." },
-            { q: "How do I manage files and folders?", a: "Think of folders as digital filing cabinets. Create folders for different subjects or projects. Give files clear, descriptive names (e.g., 'Biology_Lab_Report_March_2024.docx') to find them easily later." }
+            { q: "What is hardware vs. software?", a: "Hardware refers to the physical parts of a computer you can touch (like the monitor, keyboard, and mouse). Software is a set of instructions or programs that tells the hardware what to do (like your web browser, games, or this app)." },
+            { q: "What is an Operating System (OS)?", a: "An Operating System is the most important software on a computer. It manages all other software and hardware, and it's what allows you to interact with your device. Examples include Windows, macOS, Android, and iOS." },
+            { q: "How should I organize my files and folders?", a: "Think of folders like digital filing cabinets. Create folders for each course or project (e.g., 'Physics 101', 'History Paper'). Give files clear, descriptive names (e.g., 'Physics_Lab_Report_Electric_Fields.docx') to find them easily later. Avoid saving everything to your desktop!" }
         ]
     },
     {
         title: "Smart Internet Research",
         icon: <Search className="h-5 w-5" />,
-        content: "Learn how to search effectively, find reliable academic sources, and avoid misinformation. Master the art of using search engines and academic databases for your research.",
+        content: "The internet is the world's largest library, but not all books are true. This module teaches you to search effectively, find reliable academic sources, and critically evaluate information.",
         faqs: [
-            { q: "How do I find reliable sources?", a: "Use the CRAAP test: Currency (Is it recent?), Relevance (Does it match your topic?), Authority (Who wrote it?), Accuracy (Is it supported by evidence?), and Purpose (Why was it written?). Prioritize sources from academic databases like Google Scholar, JSTOR, or your university library." },
-            { q: "Which websites are good for academic research?", a: "Start with Google Scholar, JSTOR, PubMed (for science), and IEEE Xplore (for tech). Your university's online library portal is your best resource as it provides free access to many paid databases." },
-            { q: "How can I spot 'fake news'?", a: "Be critical. Check the source, look for an author, verify the date, and watch out for unprofessional design or grammar. If it sounds too sensational, it probably is. Cross-reference with other trusted news sources." }
+            { q: "How can I improve my Google search results?", a: "Use search operators to narrow down results:\n- Use quotes for exact phrases: `\"impact of social media on youth\"`\n- Use a minus sign to exclude words: `social media -instagram`\n- Search within a specific website: `digital literacy site:unicef.org`\n- Search for specific file types: `market analysis filetype:pdf`" },
+            { q: "How do I find reliable academic sources? (The CRAAP Test)", a: "Use the CRAAP test to evaluate sources:\n\n- **Currency:** When was it published? Is it up-to-date for your topic?\n- **Relevance:** Does it directly relate to your question? Is it at the right academic level?\n- **Authority:** Who is the author or publisher? Are they an expert in the field? Check their credentials.\n- **Accuracy:** Is the information supported by evidence and citations? Can you verify it with other trusted sources?\n- **Purpose:** Why was this written? Is it to inform, persuade, or sell something? Be aware of potential bias." },
+            { q: "Which websites are best for academic research?", a: "Start with dedicated academic search engines and databases:\n- **Google Scholar:** The best starting point for finding scholarly articles, theses, and books.\n- **JSTOR:** A massive digital library of academic journals, primary sources, and books.\n- **PubMed:** Essential for medical and life sciences research.\n- **IEEE Xplore:** A key resource for engineering and computer science.\n- **Your University's Online Library:** This is your most powerful tool. It provides free access to dozens of paid databases and journals." },
+            { q: "How can I spot misinformation or 'fake news'?", a: "Be skeptical. Look for an author and check their credibility. Check the publication date. Are there sources cited? Watch out for unprofessional design, emotional language, and lots of grammar errors. If a headline seems designed to make you angry or shocked, it's a red flag. Always try to find the same information from a different, well-known source to confirm it." }
         ]
     },
-    {
+     {
         title: "Digital Productivity for Students",
         icon: <Sparkles className="h-5 w-5" />,
         content: "Use technology to study more efficiently. This module covers digital note-taking, time management, organizing materials, and using the MaWaUp Academic Planner effectively.",
@@ -37,13 +40,15 @@ const literacyModules = [
     {
         title: "Cybersecurity Awareness",
         icon: <ShieldCheck className="h-5 w-5" />,
-        content: "Stay safe online. This module teaches you to recognize scams and phishing, create strong passwords, protect your personal data, and browse the web safely.",
+        content: "Stay safe in the digital world. This module teaches you to recognize online threats, protect your personal information, and develop secure habits.",
         faqs: [
-            { q: "How do I create a strong password?", a: "A strong password should be long (at least 12 characters), and include a mix of uppercase letters, lowercase letters, numbers, and symbols. A good technique is to use a passphrase, like 'Correct-Horse-Battery-Staple!', which is easy to remember but hard to guess." },
-            { q: "What is phishing?", a: "Phishing is when a scammer tries to trick you into giving them your personal information (like passwords or credit card numbers) by pretending to be someone you trust, like your bank or a tech company, in an email or message." }
+            { q: "How do I create a strong password?", a: "A strong password is long and complex. Don't use personal information like birthdays.\n- **Use a passphrase:** A sequence of random words is easy to remember but hard to guess (e.g., 'Correct-Horse-Battery-Staple').\n- **Mix it up:** Include uppercase letters, lowercase letters, numbers, and symbols.\n- **Use a password manager:** Tools like Bitwarden or 1Password can generate and store unique, strong passwords for every site." },
+            { q: "What is phishing and how do I spot it?", a: "Phishing is a scam where an attacker pretends to be a legitimate company (like your bank or Google) to trick you into giving them your password or financial information. \n\n**Red flags:**\n- Urgent or threatening language ('Your account will be suspended!').\n- Generic greetings ('Dear Customer').\n- Spelling and grammar mistakes.\n- Suspicious sender email addresses (hover over the 'From' name to see the real address).\n- Links that lead to a different URL than what's displayed." },
+            { q: "Why is Two-Factor Authentication (2FA) important?", a: "2FA adds a second layer of security to your accounts. Even if a scammer steals your password, they can't log in without the second factor (like a code from your phone). You should enable 2FA on all important accounts, especially email and banking." },
+            { q: "How can I protect my privacy online?", a: "Your data is valuable. Protect it by:\n- **Limiting what you share:** Be careful what you post on social media.\n- **Reviewing privacy settings:** Go through the privacy settings on Facebook, Google, and other services and set them to your comfort level.\n- **Using a VPN (Virtual Private Network):** A VPN encrypts your internet traffic, making it harder for others to snoop on your activity, especially on public Wi-Fi."}
         ]
     },
-    {
+     {
         title: "Responsible Technology Use",
         icon: <UserCheck className="h-5 w-5" />,
         content: "Learn about digital well-being, managing screen time, avoiding plagiarism, and communicating respectfully online. Develop healthy and ethical technology habits.",
@@ -53,12 +58,13 @@ const literacyModules = [
         ]
     },
     {
-        title: "AI Literacy",
+        title: "AI Literacy: Partnering with AI",
         icon: <Cpu className="h-5 w-5" />,
-        content: "Understand what Artificial Intelligence is, how it works, and how to use it responsibly in your studies. Learn the limitations and risks of AI tools like ChatGPT.",
+        content: "Understand what Artificial Intelligence is and how to use it as a powerful and responsible partner in your studies. Learn to ask the right questions to get the best results.",
         faqs: [
-            { q: "How should I use AI like ChatGPT for my assignments?", a: "Use it as a learning assistant, not a writer. It's great for brainstorming ideas, explaining concepts, or improving your grammar. Never copy and paste its output directly into your assignment—that's plagiarism. Always verify the information it gives you, as it can make mistakes." },
-            { q: "What are the risks of using AI?", a: "The main risks are plagiarism, receiving incorrect or biased information, and becoming over-reliant on the tool instead of developing your own critical thinking skills. Use it wisely as one of many tools in your learning toolbox." }
+            { q: "How should I use AI like ChatGPT for my assignments?", a: "Use it as a learning assistant, not a replacement for your own thinking.\n\n**Good uses:**\n- **Brainstorming:** 'Give me 10 ideas for a research paper on the Roman Empire.'\n- **Explaining concepts:** 'Explain quantum computing to me like I'm a high school student.'\n- **Improving your writing:** 'Review this paragraph for clarity and grammar.'\n- **Summarizing long texts:** Paste an article and ask for the key takeaways.\n\n**Bad uses (Plagiarism):**\n- 'Write an essay about the causes of World War 1.'\n- Copying and pasting AI-generated text directly into your work." },
+            { q: "How do I write effective prompts for an AI?", a: "The quality of the AI's answer depends on the quality of your question. Follow the **C.R.A.F.T.** method:\n\n- **Context:** Provide background information. 'I am a university student writing a 5-page paper on...' \n- **Role:** Assign a role to the AI. 'Act as an expert historian specializing in the Tudor period...'\n- **Action:** Tell it exactly what to do. 'Summarize the following text in three bullet points...'\n- **Format:** Specify the output you want. 'Provide the answer in a table with two columns: \"Cause\" and \"Effect\".'\n- **Tone:** Define the style. 'Explain it in a simple, friendly tone.'"},
+            { q: "What are the risks of using AI?", a: "Be aware of the limitations:\n- **Hallucinations:** AI models can confidently make up facts and sources that are completely wrong. ALWAYS verify critical information from a reliable source.\n- **Bias:** AI is trained on vast amounts of internet data, and it can inherit human biases present in that data.\n- **Over-reliance:** Don't let AI do your thinking for you. The goal is to use it to improve your own skills, not to replace them." }
         ]
     },
     {
