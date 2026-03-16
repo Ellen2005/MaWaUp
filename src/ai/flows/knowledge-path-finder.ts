@@ -10,12 +10,12 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const KnowledgePathFinderInputSchema = z.object({
+const KnowledgePathFinderInputSchema = z.object({
   topic: z.string().describe('The topic or skill the user wants to learn.'),
 });
 export type KnowledgePathFinderInput = z.infer<typeof KnowledgePathFinderInputSchema>;
 
-export const KnowledgePathFinderOutputSchema = z.object({
+const KnowledgePathFinderOutputSchema = z.object({
   roadmap: z.array(z.string()).describe('A list of steps or topics in a logical learning order.'),
 });
 export type KnowledgePathFinderOutput = z.infer<typeof KnowledgePathFinderOutputSchema>;
