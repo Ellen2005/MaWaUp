@@ -41,7 +41,9 @@ type ChatMessage = {
     id: string;
     authorId: string;
     authorName: string;
-    text: string;
+    text?: string;
+    audioUrl?: string;
+    messageType: 'text' | 'audio';
     createdAt: Timestamp;
 }
 
@@ -503,9 +505,12 @@ export default function StudyRoomPage() {
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
     const [participants, setParticipants] = useState<Participant[]>([]);
     const [isSendingMessage, setIsSendingMessage] = useState(false);
+    const [isRecording, setIsRecording] = useState(false);
 
     const videoRef = useRef<HTMLVideoElement>(null);
     const chatScrollAreaRef = useRef<HTMLDivElement>(null);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioChunksRef = useRef<Blob[]>([]);
 
     const roomRef = useMemo(() => {
         if (!firestore || !roomId) return null;
@@ -580,6 +585,53 @@ export default function StudyRoomPage() {
         }
     };
     
+    const handleToggleRecording = async () => {
+        if (isRecording) {
+            mediaRecorderRef.current?.stop();
+            setIsRecording(false);
+        } else {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                toast({ variant: 'destructive', title: 'Audio recording not supported' });
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const mediaRecorder = new MediaRecorder(stream);
+                mediaRecorderRef.current = mediaRecorder;
+                audioChunksRef.current = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    audioChunksRef.current.push(event.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = async () => {
+                        const base64data = reader.result as string;
+                        if (!user || !firestore || !roomId) return;
+                        
+                        const messageData = {
+                            authorId: user.uid,
+                            authorName: user.displayName || 'Anonymous',
+                            audioUrl: base64data,
+                            messageType: 'audio' as const,
+                            createdAt: serverTimestamp(),
+                        };
+                        await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), messageData);
+                    };
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
+                setIsRecording(true);
+            } catch (err) {
+                toast({ variant: 'destructive', title: 'Microphone access denied', description: 'Please enable microphone permissions in your browser settings.' });
+            }
+        }
+    };
+
     const handleSendChatMessage = async () => {
         if (!chatMessage.trim() || !user || !firestore || !roomId) return;
         setIsSendingMessage(true);
@@ -591,22 +643,22 @@ export default function StudyRoomPage() {
         if (messageText.toLowerCase().startsWith('@mawa')) {
             const question = messageText.replace(/@mawa/i, '').trim();
 
-            // First, post the user's question to the chat so it appears instantly
             const userMessage = {
                 authorId: user.uid,
                 authorName: user.displayName || 'Anonymous',
                 text: messageText,
+                messageType: 'text' as const,
                 createdAt: serverTimestamp()
             };
             await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), userMessage);
             
-            // Then, get the bot's response
             try {
                 const result = await mawaChatbot({ history: [], message: question });
                 const botMessage = {
                     authorId: 'mawa-bot',
                     authorName: 'MAWA Bot',
                     text: result.response,
+                    messageType: 'text' as const,
                     createdAt: serverTimestamp()
                 };
                 await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), botMessage);
@@ -615,6 +667,7 @@ export default function StudyRoomPage() {
                     authorId: 'mawa-bot',
                     authorName: 'MAWA Bot',
                     text: "Sorry, I encountered an error and couldn't process your question.",
+                    messageType: 'text' as const,
                     createdAt: serverTimestamp()
                 };
                 await addDoc(collection(firestore, 'studyRooms', roomId, 'messages'), errorMessage);
@@ -622,11 +675,11 @@ export default function StudyRoomPage() {
             }
 
         } else {
-            // Standard chat message
             const newMessage = {
                 authorId: user.uid,
                 authorName: user.displayName || 'Anonymous',
                 text: messageText,
+                messageType: 'text' as const,
                 createdAt: serverTimestamp()
             };
             try {
@@ -711,8 +764,10 @@ export default function StudyRoomPage() {
                             </Button>
                         </TooltipTrigger><TooltipContent><p>Toggle Camera</p></TooltipContent></Tooltip>
                         <Tooltip><TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" onClick={() => toast({ title: "Voice messaging coming soon!" })}><Voicemail /></Button>
-                        </TooltipTrigger><TooltipContent><p>Send Voice Message</p></TooltipContent></Tooltip>
+                           <Button variant={isRecording ? 'destructive' : 'outline'} size="icon" onClick={handleToggleRecording}>
+                                {isRecording ? <Square className="h-4 w-4 animate-pulse" /> : <Voicemail />}
+                            </Button>
+                        </TooltipTrigger><TooltipContent><p>{isRecording ? 'Stop Recording' : 'Send Voice Message'}</p></TooltipContent></Tooltip>
                         <Tooltip><TooltipTrigger asChild>
                             <Link href="/study-rooms">
                                 <Button variant="destructive" size="icon"><PhoneOff /></Button>
@@ -814,6 +869,8 @@ export default function StudyRoomPage() {
                                      messages && messages.map((chat) => {
                                         const isMawaBot = chat.authorId === 'mawa-bot';
                                         const isCurrentUser = chat.authorId === user.uid;
+                                        const isAudioMessage = chat.messageType === 'audio';
+
                                         return (
                                         <div key={chat.id} className={`flex items-start gap-3 ${isCurrentUser && !isMawaBot ? 'justify-end' : 'flex-row'}`}>
                                             {isMawaBot && <Avatar className="h-8 w-8 border-2 border-primary"><AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback></Avatar>}
@@ -821,7 +878,11 @@ export default function StudyRoomPage() {
                                             
                                             <div className={`p-3 rounded-lg max-w-[85%] ${isCurrentUser ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                                                 {!isMawaBot && !isCurrentUser && <p className="text-xs font-bold mb-1">{chat.authorName}</p>}
-                                                <p className="whitespace-pre-wrap">{chat.text}</p>
+                                                {isAudioMessage ? (
+                                                    <audio controls src={chat.audioUrl} className="w-full max-w-[250px] h-10" />
+                                                ) : (
+                                                    <p className="whitespace-pre-wrap">{chat.text}</p>
+                                                )}
                                             </div>
                                             
                                             {!isMawaBot && isCurrentUser && <Avatar className="h-8 w-8"><AvatarFallback>{chat.authorName?.charAt(0)}</AvatarFallback></Avatar>}
@@ -846,3 +907,5 @@ export default function StudyRoomPage() {
         </div>
     );
 }
+
+    

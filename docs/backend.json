@@ -401,7 +401,21 @@
           "type": "string"
         },
         "text": {
-          "type": "string"
+          "type": "string",
+          "description": "The text content of the message. Required if messageType is 'text'."
+        },
+        "audioUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "A data URI for the voice message. Required if messageType is 'audio'."
+        },
+        "messageType": {
+          "type": "string",
+          "enum": [
+            "text",
+            "audio"
+          ],
+          "description": "The type of the message."
         },
         "createdAt": {
           "type": "string",
@@ -411,7 +425,7 @@
       "required": [
         "authorId",
         "authorName",
-        "text",
+        "messageType",
         "createdAt"
       ]
     },
