@@ -150,7 +150,18 @@ export default function SettingsPage() {
                     <CardDescription>View the badges you have earned on your learning journey.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-muted-foreground text-center py-8">Your earned badges will appear here. Keep learning to unlock them!</p>
+                    {userProfile.badges && userProfile.badges.length > 0 ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                            {userProfile.badges.map(badge => (
+                                <div key={badge} className="flex flex-col items-center text-center p-4 border rounded-lg bg-muted/50">
+                                    <Award className="h-10 w-10 text-yellow-500 mb-2" />
+                                    <p className="font-semibold text-sm">{badge}</p>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-muted-foreground text-center py-8">Your earned badges will appear here. Keep learning to unlock them!</p>
+                    )}
                 </CardContent>
             </Card>
 

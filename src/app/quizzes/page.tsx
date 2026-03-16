@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useUser, useFirestore } from '@/firebase';
-import { addDoc, collection, serverTimestamp, getDoc, doc, updateDoc, increment } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, getDoc, doc, updateDoc, increment, arrayUnion } from 'firebase/firestore';
 
 type QuizState = 'config' | 'loading' | 'confirm' | 'taking' | 'results';
 type AnswerSelection = { [key: number]: string };
@@ -334,8 +334,8 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
   useEffect(() => {
     if (user && firestore && answerableQuestions.length > 0) {
       const saveResult = async () => {
+        const userRef = doc(firestore, 'users', user.uid);
         try {
-            const userRef = doc(firestore, 'users', user.uid);
             await addDoc(collection(firestore, 'users', user.uid, 'quizResults'), {
                 topic: config.topic || 'Custom Quiz',
                 score: percentage,
@@ -367,6 +367,17 @@ function QuizResults({ quiz, answers, duration, timeTaken, config, onRestart }: 
                     title: `+${percentage} XP`,
                     description: "For completing a quiz!"
                 });
+
+                if (percentage === 100) {
+                    const badgeName = "Quiz Master";
+                    await updateDoc(userRef, {
+                        badges: arrayUnion(badgeName)
+                    });
+                    toast({
+                        title: `🏆 Badge Unlocked: ${badgeName}!`,
+                        description: "You scored 100% on a quiz!"
+                    });
+                }
             }
         } catch (error) {
           console.error("Failed to save quiz result:", error);

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, increment, arrayUnion } from 'firebase/firestore';
 
 
 type TimerMode = 'work' | 'shortBreak' | 'longBreak';
@@ -219,6 +219,8 @@ export default function FocusPage() {
         const today = new Date().toDateString();
         const yesterday = new Date(Date.now() - 864e5).toDateString();
         
+        let awardedBadges: string[] = [];
+
         setStats(prev => {
             const isNewDay = prev.lastSessionDate !== today;
             const isContinuingStreak = prev.lastSessionDate === yesterday;
@@ -230,11 +232,17 @@ export default function FocusPage() {
             
             const newTodaySessions = isNewDay ? 1 : prev.todaySessions + 1;
 
+            // Check for streak milestones
             if (newStreak > prev.streak && [3, 7, 14, 30].includes(newStreak)) {
-                toast({ title: `🔥 ${newStreak}-Day Streak!`, description: "You're building a great habit! Keep it up.", duration: 5000 });
+                const badgeName = `${newStreak}-Day Study Streak`;
+                awardedBadges.push(badgeName);
+                toast({ title: `🔥 Badge Unlocked: ${badgeName}!`, description: "You're building a great habit! Keep it up.", duration: 5000 });
             }
+            // Check for session milestones
             if (newTodaySessions > (isNewDay ? 0 : prev.todaySessions) && [3, 5, 10].includes(newTodaySessions)) {
-                 toast({ title: `🎯 ${newTodaySessions} Sessions Today!`, description: 'Incredible focus! You\'re on fire.', duration: 5000 });
+                 const badgeName = `${newTodaySessions} Sessions in a Day`;
+                 awardedBadges.push(badgeName);
+                 toast({ title: `🎯 Badge Unlocked: ${badgeName}!`, description: 'Incredible focus! You\'re on fire.', duration: 5000 });
             }
 
             return {
@@ -244,10 +252,18 @@ export default function FocusPage() {
             };
         });
 
+        const userRef = doc(firestore, 'users', user.uid);
+        
+        // Save any newly awarded badges to Firestore
+        if (awardedBadges.length > 0) {
+            await updateDoc(userRef, {
+                badges: arrayUnion(...awardedBadges)
+            });
+        }
+
         // Award XP
         const XP_PER_SESSION = 25;
         try {
-            const userRef = doc(firestore, 'users', user.uid);
             const userSnap = await getDoc(userRef);
             if (userSnap.exists()) {
                 const userData = userSnap.data();
