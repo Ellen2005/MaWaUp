@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useMemo, FormEvent } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, deleteDoc, doc, Timestamp, query, orderBy, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { add, format } from 'date-fns';
 
@@ -17,7 +17,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Calendar } from '@/components/ui/calendar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { CalendarDays, PlusCircle, Book, Target, Trash2, Loader2 } from "lucide-react";
+import { CalendarDays, PlusCircle, Book, Target, Trash2, Loader2, BookCheck, ClipboardList } from "lucide-react";
+import { Textarea } from '@/components/ui/textarea';
+import { Slider } from '@/components/ui/slider';
 
 
 // Data Types
@@ -40,7 +42,26 @@ type Course = {
     userId: string;
 };
 
+type Assignment = {
+    id: string;
+    title: string;
+    courseId: string;
+    deadline: Timestamp;
+    status: 'Not Started' | 'In Progress' | 'Completed';
+    userId: string;
+};
 
+type Exam = {
+    id: string;
+    name: string;
+    courseId: string;
+    date: Timestamp;
+    type: 'Midterm' | 'Final' | 'Quiz';
+    preparationLevel: number;
+    userId: string;
+};
+
+// Dialog Components
 function AddCourseDialog({ open, onOpenChange, onCourseAdded }: { open: boolean, onOpenChange: (open: boolean) => void, onCourseAdded: () => void }) {
     const { user } = useUser();
     const firestore = useFirestore();
@@ -53,79 +74,33 @@ function AddCourseDialog({ open, onOpenChange, onCourseAdded }: { open: boolean,
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async () => {
-        if (!name.trim()) {
-            toast({ variant: 'destructive', title: 'Course name is required' });
-            return;
-        }
-        if (!user || !firestore) return;
-
+        if (!name.trim() || !user || !firestore) return;
         setIsSaving(true);
         try {
             await addDoc(collection(firestore, 'users', user.uid, 'courses'), {
-                name,
-                code,
-                instructor,
-                credits: Number(credits) || 0,
-                difficulty,
-                userId: user.uid,
-                createdAt: serverTimestamp(),
+                name, code, instructor, credits: Number(credits) || 0, difficulty, userId: user.uid, createdAt: serverTimestamp(),
             });
-            toast({ title: 'Course Added!', description: `"${name}" has been added to your planner.` });
-            onCourseAdded();
-            onOpenChange(false);
-            // Reset form
+            toast({ title: 'Course Added!' });
+            onCourseAdded(); onOpenChange(false);
             setName(''); setCode(''); setInstructor(''); setCredits(''); setDifficulty('Medium');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        }
+        } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); }
         setIsSaving(false);
     };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Add a New Course</DialogTitle>
-                    <DialogDescription>Track a new course for this semester.</DialogDescription>
-                </DialogHeader>
+                <DialogHeader><DialogTitle>Add a New Course</DialogTitle></DialogHeader>
                 <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="course-name">Course Name</Label>
-                        <Input id="course-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g., Introduction to AI" />
-                    </div>
+                    <div className="space-y-2"><Label>Course Name</Label><Input value={name} onChange={e => setName(e.target.value)} /></div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="course-code">Course Code</Label>
-                            <Input id="course-code" value={code} onChange={e => setCode(e.target.value)} placeholder="e.g., CS101" />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="course-credits">Credit Units</Label>
-                            <Input id="course-credits" type="number" value={credits} onChange={e => setCredits(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 3" />
-                        </div>
+                        <div className="space-y-2"><Label>Course Code</Label><Input value={code} onChange={e => setCode(e.target.value)} /></div>
+                        <div className="space-y-2"><Label>Credit Units</Label><Input type="number" value={credits} onChange={e => setCredits(e.target.value === '' ? '' : Number(e.target.value))} /></div>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="course-instructor">Instructor</Label>
-                        <Input id="course-instructor" value={instructor} onChange={e => setInstructor(e.target.value)} placeholder="e.g., Dr. Alan Turing" />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="course-difficulty">Difficulty</Label>
-                        <Select value={difficulty} onValueChange={(v: any) => setDifficulty(v)}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Easy">Easy</SelectItem>
-                                <SelectItem value="Medium">Medium</SelectItem>
-                                <SelectItem value="Hard">Hard</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    <div className="space-y-2"><Label>Instructor</Label><Input value={instructor} onChange={e => setInstructor(e.target.value)} /></div>
+                    <div className="space-y-2"><Label>Difficulty</Label><Select value={difficulty} onValueChange={(v: any) => setDifficulty(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Easy">Easy</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Hard">Hard</SelectItem></SelectContent></Select></div>
                 </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button onClick={handleSubmit} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Add Course
-                    </Button>
-                </DialogFooter>
+                <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Course</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     );
@@ -142,78 +117,112 @@ function AddGoalDialog({ open, onOpenChange, onGoalAdded }: { open: boolean, onO
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async () => {
-        if (!title.trim()) {
-            toast({ variant: 'destructive', title: 'Goal title is required' });
-            return;
-        }
-        if (!deadline) {
-            toast({ variant: 'destructive', title: 'Goal deadline is required' });
-            return;
-        }
-        if (!user || !firestore) return;
-
+        if (!title.trim() || !deadline || !user || !firestore) return;
         setIsSaving(true);
         try {
             await addDoc(collection(firestore, 'users', user.uid, 'goals'), {
-                title,
-                priority,
-                deadline: Timestamp.fromDate(deadline),
-                progress,
-                userId: user.uid,
-                createdAt: serverTimestamp(),
+                title, priority, deadline: Timestamp.fromDate(deadline), progress, userId: user.uid, createdAt: serverTimestamp(),
             });
-            toast({ title: 'Goal Added!', description: `You are now tracking "${title}".` });
-            onGoalAdded();
-            onOpenChange(false);
-            // Reset form
+            toast({ title: 'Goal Added!' });
+            onGoalAdded(); onOpenChange(false);
             setTitle(''); setPriority('Medium'); setDeadline(add(new Date(), { months: 1 })); setProgress(0);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        }
+        } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); }
         setIsSaving(false);
     };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Add a New Academic Goal</DialogTitle>
-                    <DialogDescription>Define what you want to achieve this semester.</DialogDescription>
-                </DialogHeader>
+            <DialogContent><DialogHeader><DialogTitle>Add a New Academic Goal</DialogTitle></DialogHeader>
                 <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="goal-title">Goal</Label>
-                        <Input id="goal-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g., Master Data Structures" />
-                    </div>
+                    <div className="space-y-2"><Label>Goal</Label><Input value={title} onChange={e => setTitle(e.target.value)} /></div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="goal-priority">Priority</Label>
-                            <Select value={priority} onValueChange={(v: any) => setPriority(v)}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="High">High</SelectItem>
-                                    <SelectItem value="Medium">Medium</SelectItem>
-                                    <SelectItem value="Low">Low</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="goal-progress">Initial Progress (%)</Label>
-                            <Input id="goal-progress" type="number" value={progress} min={0} max={100} onChange={e => setProgress(Number(e.target.value))} />
-                        </div>
+                        <div className="space-y-2"><Label>Priority</Label><Select value={priority} onValueChange={(v: any) => setPriority(v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="High">High</SelectItem><SelectItem value="Medium">Medium</SelectItem><SelectItem value="Low">Low</SelectItem></SelectContent></Select></div>
+                        <div className="space-y-2"><Label>Initial Progress (%)</Label><Input type="number" value={progress} min={0} max={100} onChange={e => setProgress(Number(e.target.value))} /></div>
                     </div>
-                     <div className="space-y-2">
-                        <Label>Deadline</Label>
-                        <Calendar mode="single" selected={deadline} onSelect={setDeadline} className="rounded-md border"/>
-                    </div>
+                     <div className="space-y-2"><Label>Deadline</Label><Calendar mode="single" selected={deadline} onSelect={setDeadline} className="rounded-md border"/></div>
                 </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-                    <Button onClick={handleSubmit} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Add Goal
-                    </Button>
-                </DialogFooter>
+                <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Goal</Button></DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function AddAssignmentDialog({ open, onOpenChange, courses }: { open: boolean, onOpenChange: (open: boolean) => void, courses: Course[] }) {
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [title, setTitle] = useState('');
+    const [courseId, setCourseId] = useState('');
+    const [deadline, setDeadline] = useState<Date | undefined>(add(new Date(), { weeks: 1 }));
+    const [status, setStatus] = useState<'Not Started' | 'In Progress' | 'Completed'>('Not Started');
+    const [isSaving, setIsSaving] = useState(false);
+
+    const handleSubmit = async () => {
+        if (!title.trim() || !courseId || !deadline || !user || !firestore) {
+            toast({ variant: 'destructive', title: 'Please fill all required fields.' }); return;
+        }
+        setIsSaving(true);
+        try {
+            await addDoc(collection(firestore, 'users', user.uid, 'assignments'), {
+                title, courseId, deadline: Timestamp.fromDate(deadline), status, userId: user.uid
+            });
+            toast({ title: 'Assignment Added!' }); onOpenChange(false);
+            setTitle(''); setCourseId(''); setDeadline(add(new Date(), { weeks: 1 })); setStatus('Not Started');
+        } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); }
+        setIsSaving(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent><DialogHeader><DialogTitle>Add New Assignment</DialogTitle></DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2"><Label>Title</Label><Input value={title} onChange={e => setTitle(e.target.value)} /></div>
+                    <div className="space-y-2"><Label>Course</Label><Select value={courseId} onValueChange={setCourseId}><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger><SelectContent>{courses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+                    <div className="space-y-2"><Label>Status</Label><Select value={status} onValueChange={(v:any) => setStatus(v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Not Started">Not Started</SelectItem><SelectItem value="In Progress">In Progress</SelectItem><SelectItem value="Completed">Completed</SelectItem></SelectContent></Select></div>
+                    <div className="space-y-2"><Label>Deadline</Label><Calendar mode="single" selected={deadline} onSelect={setDeadline} className="rounded-md border"/></div>
+                </div>
+                <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Assignment</Button></DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function AddExamDialog({ open, onOpenChange, courses }: { open: boolean, onOpenChange: (open: boolean) => void, courses: Course[] }) {
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [name, setName] = useState('');
+    const [courseId, setCourseId] = useState('');
+    const [date, setDate] = useState<Date | undefined>(add(new Date(), { weeks: 2 }));
+    const [type, setType] = useState<'Midterm' | 'Final' | 'Quiz'>('Quiz');
+    const [preparationLevel, setPreparationLevel] = useState(0);
+    const [isSaving, setIsSaving] = useState(false);
+    
+    const handleSubmit = async () => {
+        if (!name.trim() || !courseId || !date || !user || !firestore) {
+            toast({ variant: 'destructive', title: 'Please fill all required fields.' }); return;
+        }
+        setIsSaving(true);
+        try {
+            await addDoc(collection(firestore, 'users', user.uid, 'exams'), {
+                name, courseId, date: Timestamp.fromDate(date), type, preparationLevel, userId: user.uid
+            });
+            toast({ title: 'Exam Added!' }); onOpenChange(false);
+            setName(''); setCourseId(''); setDate(add(new Date(), { weeks: 2 })); setType('Quiz'); setPreparationLevel(0);
+        } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); }
+        setIsSaving(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent><DialogHeader><DialogTitle>Add New Exam</DialogTitle></DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2"><Label>Exam Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Midterm"/></div>
+                    <div className="space-y-2"><Label>Course</Label><Select value={courseId} onValueChange={setCourseId}><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger><SelectContent>{courses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+                    <div className="space-y-2"><Label>Type</Label><Select value={type} onValueChange={(v:any) => setType(v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Midterm">Midterm</SelectItem><SelectItem value="Final">Final</SelectItem><SelectItem value="Quiz">Quiz</SelectItem></SelectContent></Select></div>
+                    <div className="space-y-2"><Label>Date</Label><Calendar mode="single" selected={date} onSelect={setDate} className="rounded-md border"/></div>
+                </div>
+                <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={handleSubmit} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add Exam</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     );
@@ -226,13 +235,19 @@ export default function PlannerPage() {
 
     const [isAddCourseOpen, setIsAddCourseOpen] = useState(false);
     const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
+    const [isAddAssignmentOpen, setIsAddAssignmentOpen] = useState(false);
+    const [isAddExamOpen, setIsAddExamOpen] = useState(false);
     
     // Data fetching
     const coursesQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'courses'), orderBy('createdAt', 'desc')) : null, [user, firestore]);
-    const goalsQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'goals'), orderBy('createdAt', 'desc')) : null, [user, firestore]);
+    const goalsQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'goals'), orderBy('deadline', 'asc')) : null, [user, firestore]);
+    const assignmentsQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'assignments'), orderBy('deadline', 'asc')) : null, [user, firestore]);
+    const examsQuery = useMemo(() => user && firestore ? query(collection(firestore, 'users', user.uid, 'exams'), orderBy('date', 'asc')) : null, [user, firestore]);
     
     const { data: courses, isLoading: coursesLoading } = useCollection<Course>(coursesQuery);
     const { data: goals, isLoading: goalsLoading } = useCollection<Goal>(goalsQuery);
+    const { data: assignments, isLoading: assignmentsLoading } = useCollection<Assignment>(assignmentsQuery);
+    const { data: exams, isLoading: examsLoading } = useCollection<Exam>(examsQuery);
     
     const handleDelete = async (collectionName: string, id: string) => {
         if (!user || !firestore) return;
@@ -243,150 +258,118 @@ export default function PlannerPage() {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
     };
-    
-    if (userLoading) {
-        return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin"/></div>
-    }
 
-    if (!user) {
-        return (
-            <div className="flex h-full w-full items-center justify-center">
-                 <Card className="max-w-md text-center">
-                    <CardHeader>
-                        <CardTitle>Plan Your Success</CardTitle>
-                        <CardDescription>Log in to access your Academic Planner and organize your entire academic life.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button asChild className="mt-4"><Link href="/login">Log In or Sign Up</Link></Button>
-                    </CardContent>
-                </Card>
-            </div>
-        )
+    const handleUpdateAssignmentStatus = async (id: string, status: string) => {
+        if (!user || !firestore) return;
+        try {
+            await updateDoc(doc(firestore, 'users', user.uid, 'assignments', id), { status });
+            toast({ title: "Assignment status updated!" });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        }
+    };
+    
+    const handleUpdateExamPrep = async (id: string, value: number[]) => {
+         if (!user || !firestore) return;
+        try {
+            await updateDoc(doc(firestore, 'users', user.uid, 'exams', id), { preparationLevel: value[0] });
+        } catch (error: any) {
+            // Only toast on error to avoid being noisy
+            toast({ variant: 'destructive', title: 'Error updating preparation', description: error.message });
+        }
     }
+    
+    if (userLoading) return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin"/></div>
+    if (!user) return <div className="flex h-full w-full items-center justify-center"><Card className="max-w-md text-center"><CardHeader><CardTitle>Plan Your Success</CardTitle></CardHeader><CardContent><Button asChild className="mt-4"><Link href="/login">Log In or Sign Up</Link></Button></CardContent></Card></div>
 
     return (
         <div className="container mx-auto p-4">
             <AddCourseDialog open={isAddCourseOpen} onOpenChange={setIsAddCourseOpen} onCourseAdded={() => {}} />
             <AddGoalDialog open={isAddGoalOpen} onOpenChange={setIsAddGoalOpen} onGoalAdded={() => {}} />
+            <AddAssignmentDialog open={isAddAssignmentOpen} onOpenChange={setIsAddAssignmentOpen} courses={courses || []} />
+            <AddExamDialog open={isAddExamOpen} onOpenChange={setIsAddExamOpen} courses={courses || []} />
 
             <header className="text-center mb-8">
                 <CalendarDays className="h-16 w-16 text-primary mx-auto mb-4" />
                 <h1 className="text-4xl font-bold tracking-tight">Academic Planner</h1>
-                <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-                    Organize your courses, set your goals, and track your academic life.
-                </p>
+                <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">Organize your courses, set your goals, and track your academic life.</p>
             </header>
             
-            <Tabs defaultValue="courses" className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
+            <Tabs defaultValue="assignments" className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                    <TabsTrigger value="assignments"><ClipboardList className="w-4 h-4 mr-2"/>Assignments</TabsTrigger>
+                    <TabsTrigger value="exams"><BookCheck className="w-4 h-4 mr-2"/>Exams</TabsTrigger>
                     <TabsTrigger value="courses"><Book className="w-4 h-4 mr-2"/>Courses</TabsTrigger>
                     <TabsTrigger value="goals"><Target className="w-4 h-4 mr-2"/>Goals</TabsTrigger>
-                    <TabsTrigger value="calendar"><CalendarDays className="w-4 h-4 mr-2"/>Calendar</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="courses" className="mt-6">
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>My Courses</CardTitle>
-                                <CardDescription>All the courses you are tracking this semester.</CardDescription>
-                            </div>
-                            <Button onClick={() => setIsAddCourseOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Course</Button>
-                        </CardHeader>
+                <TabsContent value="assignments" className="mt-6">
+                    <Card><CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>My Assignments</CardTitle><CardDescription>All your assignments, sorted by deadline.</CardDescription></div><Button onClick={() => setIsAddAssignmentOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Assignment</Button></CardHeader>
                         <CardContent>
-                            {coursesLoading ? <Loader2 className="animate-spin mx-auto" /> :
-                            courses && courses.length > 0 ? (
-                                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {courses.map(course => (
-                                        <Card key={course.id} className="flex flex-col">
-                                            <CardHeader>
-                                                <div className="flex justify-between items-start">
-                                                    <CardTitle className="text-lg">{course.name}</CardTitle>
-                                                    <Badge variant="outline">{course.difficulty}</Badge>
-                                                </div>
-                                                <CardDescription>{course.code}</CardDescription>
-                                            </CardHeader>
-                                            <CardContent className="flex-grow">
-                                                <p className="text-sm text-muted-foreground">Instructor: {course.instructor || 'N/A'}</p>
-                                                <p className="text-sm text-muted-foreground">Credits: {course.credits || 'N/A'}</p>
-                                            </CardContent>
-                                            <CardFooter>
-                                                <Button variant="ghost" size="icon" onClick={() => handleDelete('courses', course.id)}>
-                                                    <Trash2 className="h-4 w-4 text-red-500" />
-                                                </Button>
-                                            </CardFooter>
-                                        </Card>
-                                    ))}
+                            {assignmentsLoading ? <Loader2 className="animate-spin mx-auto" /> : assignments && assignments.length > 0 ? (
+                                <div className="space-y-4">{assignments.map(item => {
+                                    const courseName = courses?.find(c => c.id === item.courseId)?.name || 'Unknown Course';
+                                    return (<Card key={item.id}><CardContent className="pt-6">
+                                        <div className="flex justify-between items-start"><div><p className="font-semibold">{item.title}</p><p className="text-sm text-muted-foreground">{courseName}</p><p className="text-sm text-muted-foreground">Due: {format(item.deadline.toDate(), 'PPP')}</p></div>
+                                        <div className="flex items-center gap-2">
+                                            <Select value={item.status} onValueChange={(v) => handleUpdateAssignmentStatus(item.id, v)}><SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Not Started">Not Started</SelectItem><SelectItem value="In Progress">In Progress</SelectItem><SelectItem value="Completed">Completed</SelectItem></SelectContent></Select>
+                                            <Button variant="ghost" size="icon" onClick={() => handleDelete('assignments', item.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                                        </div></div></CardContent></Card>)})}
                                 </div>
-                            ) : (
-                                <p className="text-center text-muted-foreground py-8">You haven't added any courses yet.</p>
-                            )}
-                        </CardContent>
-                    </Card>
+                            ) : (<p className="text-center text-muted-foreground py-8">No assignments tracked yet.</p>)}
+                        </CardContent></Card>
+                </TabsContent>
+                
+                <TabsContent value="exams" className="mt-6">
+                    <Card><CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>My Exams</CardTitle><CardDescription>All your upcoming exams and quizzes.</CardDescription></div><Button onClick={() => setIsAddExamOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Exam</Button></CardHeader>
+                        <CardContent>
+                            {examsLoading ? <Loader2 className="animate-spin mx-auto" /> : exams && exams.length > 0 ? (
+                                <div className="space-y-4">{exams.map(item => {
+                                    const courseName = courses?.find(c => c.id === item.courseId)?.name || 'Unknown Course';
+                                    return (<Card key={item.id}><CardContent className="pt-6">
+                                        <div className="flex justify-between items-start"><div><p className="font-semibold">{item.name} ({item.type})</p><p className="text-sm text-muted-foreground">{courseName}</p><p className="text-sm text-muted-foreground">Date: {format(item.date.toDate(), 'PPP')}</p></div>
+                                        <Button variant="ghost" size="icon" onClick={() => handleDelete('exams', item.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button></div>
+                                        <div className="mt-4 space-y-2"><Label>Preparation Level: {item.preparationLevel}%</Label><Slider defaultValue={[item.preparationLevel]} max={100} step={10} onValueChange={(v) => handleUpdateExamPrep(item.id, v)} /></div>
+                                    </CardContent></Card>)})}
+                                </div>
+                            ) : (<p className="text-center text-muted-foreground py-8">No exams tracked yet.</p>)}
+                        </CardContent></Card>
+                </TabsContent>
+
+                <TabsContent value="courses" className="mt-6">
+                    <Card><CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>My Courses</CardTitle><CardDescription>All the courses you are tracking this semester.</CardDescription></div><Button onClick={() => setIsAddCourseOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Course</Button></CardHeader>
+                        <CardContent>
+                            {coursesLoading ? <Loader2 className="animate-spin mx-auto" /> : courses && courses.length > 0 ? (
+                                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">{courses.map(course => (
+                                    <Card key={course.id} className="flex flex-col"><CardHeader>
+                                        <div className="flex justify-between items-start"><CardTitle className="text-lg">{course.name}</CardTitle><Badge variant="outline">{course.difficulty}</Badge></div>
+                                        <CardDescription>{course.code}</CardDescription></CardHeader>
+                                        <CardContent className="flex-grow"><p className="text-sm text-muted-foreground">Instructor: {course.instructor || 'N/A'}</p><p className="text-sm text-muted-foreground">Credits: {course.credits || 'N/A'}</p></CardContent>
+                                        <CardFooter><Button variant="ghost" size="icon" onClick={() => handleDelete('courses', course.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button></CardFooter>
+                                    </Card>))}
+                                </div>
+                            ) : (<p className="text-center text-muted-foreground py-8">You haven't added any courses yet.</p>)}
+                        </CardContent></Card>
                 </TabsContent>
                 
                 <TabsContent value="goals" className="mt-6">
-                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>My Goals</CardTitle>
-                                <CardDescription>Your academic goals for this semester.</CardDescription>
-                            </div>
-                            <Button onClick={() => setIsAddGoalOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Goal</Button>
-                        </CardHeader>
+                     <Card><CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>My Goals</CardTitle><CardDescription>Your academic goals for this semester.</CardDescription></div><Button onClick={() => setIsAddGoalOpen(true)}><PlusCircle className="mr-2 h-4 w-4" /> Add Goal</Button></CardHeader>
                         <CardContent>
-                            {goalsLoading ? <Loader2 className="animate-spin mx-auto" /> :
-                            goals && goals.length > 0 ? (
-                                <div className="space-y-4">
-                                    {goals.map(goal => (
-                                        <Card key={goal.id}>
-                                            <CardContent className="pt-6">
-                                                <div className="flex justify-between items-start">
-                                                    <div>
-                                                        <p className="font-semibold">{goal.title}</p>
-                                                        <p className="text-sm text-muted-foreground">Deadline: {format(goal.deadline.toDate(), 'PPP')}</p>
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <Badge variant={goal.priority === 'High' ? 'destructive' : goal.priority === 'Medium' ? 'default' : 'secondary'}>
-                                                            {goal.priority}
-                                                        </Badge>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleDelete('goals', goal.id)}>
-                                                          <Trash2 className="h-4 w-4 text-red-500" />
-                                                        </Button>
-                                                    </div>
-                                                </div>
-                                                <div className="mt-4 flex items-center gap-4">
-                                                    <Progress value={goal.progress} className="w-full" />
-                                                    <span className="text-sm font-semibold">{goal.progress}%</span>
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    ))}
+                            {goalsLoading ? <Loader2 className="animate-spin mx-auto" /> : goals && goals.length > 0 ? (
+                                <div className="space-y-4">{goals.map(goal => (
+                                    <Card key={goal.id}><CardContent className="pt-6">
+                                        <div className="flex justify-between items-start"><div><p className="font-semibold">{goal.title}</p><p className="text-sm text-muted-foreground">Deadline: {format(goal.deadline.toDate(), 'PPP')}</p></div>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant={goal.priority === 'High' ? 'destructive' : goal.priority === 'Medium' ? 'default' : 'secondary'}>{goal.priority}</Badge>
+                                                <Button variant="ghost" size="icon" onClick={() => handleDelete('goals', goal.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                                            </div></div>
+                                        <div className="mt-4 flex items-center gap-4"><Progress value={goal.progress} className="w-full" /><span className="text-sm font-semibold">{goal.progress}%</span></div>
+                                    </CardContent></Card>))}
                                 </div>
-                            ) : (
-                                <p className="text-center text-muted-foreground py-8">You haven't set any goals yet.</p>
-                            )}
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-
-                <TabsContent value="calendar" className="mt-6">
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Calendar View</CardTitle>
-                            <CardDescription>All your assignments, exams, and study sessions in one place. This will be integrated soon.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-center">
-                            <Calendar
-                                mode="single"
-                                className="rounded-md border"
-                            />
-                        </CardContent>
-                    </Card>
+                            ) : (<p className="text-center text-muted-foreground py-8">You haven't set any goals yet.</p>)}
+                        </CardContent></Card>
                 </TabsContent>
             </Tabs>
         </div>
     );
 }
-
-    
