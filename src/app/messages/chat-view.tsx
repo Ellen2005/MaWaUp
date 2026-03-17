@@ -41,6 +41,18 @@ export function ChatView({ conversation, currentUser }: ChatViewProps) {
         }
     }, [messages]);
 
+    useEffect(() => {
+        if (!conversation || !currentUser || !firestore) return;
+
+        const markAsRead = async () => {
+            const conversationRef = doc(firestore, 'conversations', conversation.id);
+            await updateDoc(conversationRef, {
+                [`readStatus.${currentUser.uid}`]: serverTimestamp()
+            });
+        };
+        markAsRead();
+    }, [conversation, currentUser, firestore]);
+
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newMessage.trim() || !currentUser || !firestore || !conversation) return;
@@ -62,6 +74,7 @@ export function ChatView({ conversation, currentUser }: ChatViewProps) {
                 lastMessage: newMessage,
                 lastMessageTimestamp: serverTimestamp(),
                 lastMessageBy: currentUser.displayName,
+                [`readStatus.${currentUser.uid}`]: serverTimestamp()
             });
 
             setNewMessage('');

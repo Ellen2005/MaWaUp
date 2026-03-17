@@ -97,6 +97,9 @@ export default function MessagesPage() {
             lastMessage: 'Conversation started',
             lastMessageTimestamp: serverTimestamp(),
             lastMessageBy: user.displayName,
+            readStatus: {
+                [user.uid]: serverTimestamp()
+            }
         });
 
         // The useCollection hook will automatically pick up the new conversation

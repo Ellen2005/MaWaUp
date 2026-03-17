@@ -15,6 +15,7 @@ export type Conversation = {
     lastMessage: string;
     lastMessageTimestamp: Timestamp;
     lastMessageBy: string;
+    readStatus?: { [key: string]: Timestamp };
 }
 
 interface ConversationListProps {

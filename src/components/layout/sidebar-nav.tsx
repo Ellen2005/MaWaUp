@@ -32,7 +32,7 @@ import { Separator } from '@/components/ui/separator';
 import { useAuth, useUser, useFirestore, useCollection } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, Timestamp } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -72,8 +72,38 @@ export function SidebarNav() {
     return query(collection(firestore, 'users', user.uid, 'inbox'), where('isRead', '==', false));
   }, [user, firestore]);
 
-  const { data: unreadMessages } = useCollection(inboxQuery);
-  const hasUnread = unreadMessages && unreadMessages.length > 0;
+  const { data: unreadInboxMessages } = useCollection(inboxQuery);
+  const hasUnreadInbox = unreadInboxMessages && unreadInboxMessages.length > 0;
+
+  const conversationsQuery = useMemo(() => {
+    if (!user || !firestore) return null;
+    return query(collection(firestore, 'conversations'), where('members', 'array-contains', user.uid));
+  }, [user, firestore]);
+
+  const { data: conversations } = useCollection<{
+    id: string;
+    lastMessageTimestamp?: Timestamp;
+    readStatus?: { [key: string]: Timestamp };
+    lastMessageBy: string;
+  }>(conversationsQuery as any);
+
+  const hasUnreadMessages = useMemo(() => {
+    if (!user || !conversations) return false;
+    return conversations.some(convo => {
+        if (!convo.lastMessageTimestamp) return false; // No last message
+        if (convo.lastMessageBy === user.displayName) return false; // Don't show bubble for own messages
+
+        const lastMessageTime = convo.lastMessageTimestamp.toMillis();
+        const userReadTime = convo.readStatus?.[user.uid]?.toMillis();
+
+        if (!userReadTime) {
+            return true; // User has never read this convo
+        }
+        
+        return lastMessageTime > userReadTime;
+    });
+  }, [user, conversations]);
+
 
   return (
     <>
@@ -89,7 +119,13 @@ export function SidebarNav() {
         <SidebarMenu>
           {navItems.map((item) => {
             const isActive = pathname.startsWith(item.href) && (item.href === '/' ? pathname === '/' : true);
-            const showBubble = (item.href === '/inbox' && hasUnread && pathname !== '/inbox') || (item.href === '/messages' && hasUnread && !pathname.startsWith('/messages'));
+            
+            const isInbox = item.href === '/inbox';
+            const isMessages = item.href === '/messages';
+
+            const showInboxBubble = isInbox && hasUnreadInbox && pathname !== '/inbox';
+            const showMessagesBubble = isMessages && hasUnreadMessages && !pathname.startsWith('/messages');
+            const showBubble = showInboxBubble || showMessagesBubble;
 
             return (
               <SidebarMenuItem key={item.href}>

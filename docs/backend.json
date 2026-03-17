@@ -569,6 +569,14 @@
         },
         "lastMessageBy": {
           "type": "string"
+        },
+        "readStatus": {
+          "type": "object",
+          "description": "A map of user UIDs to their last read timestamp.",
+          "additionalProperties": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "required": [
