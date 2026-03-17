@@ -604,6 +604,10 @@
       "description": "A message in a user's inbox, typically for notifications or invitations.",
       "type": "object",
       "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "The UID of the user who sent the invitation, if applicable."
+        },
         "senderName": {
           "type": "string"
         },
@@ -842,5 +846,3 @@
     }
   }
 }
-
-    

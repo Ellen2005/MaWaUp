@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, orderBy, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, query, orderBy, doc, updateDoc, arrayUnion, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Mail, Inbox, Check, X, Users } from 'lucide-react';
@@ -16,6 +16,7 @@ import { Timestamp } from 'firebase/firestore';
 
 type InboxMessage = {
     id: string;
+    senderId?: string;
     senderName: string;
     subject: string;
     body: string;
@@ -66,6 +67,23 @@ export default function InboxPage() {
             } else {
                 toast({ title: 'Invitation Rejected' });
             }
+
+            // Send a notification back to the original sender
+            if (message.senderId) {
+                const senderInboxRef = collection(firestore, 'users', message.senderId, 'inbox');
+                const notification = {
+                    senderName: 'MaWaUp System',
+                    subject: `Invitation ${status}`,
+                    snippet: `${user.displayName} has ${status} your invitation to join "${message.invitationDetails.roomName}".`,
+                    body: `Your invitation to ${user.displayName} to join the study room "${message.invitationDetails.roomName}" has been ${status}.`,
+                    timestamp: serverTimestamp(),
+                    isRead: false,
+                    type: 'message' as const,
+                    tag: 'response',
+                };
+                await addDoc(senderInboxRef, notification);
+            }
+            
             // Update local state to reflect change
             setSelectedMessage(prev => prev ? { ...prev, invitationDetails: { ...prev.invitationDetails!, status: status }} : null);
         } catch (error: any) {
