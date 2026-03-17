@@ -39,18 +39,17 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
 
         setIsInviting(true);
         try {
-            // Search directly in users collection by email
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('email', '==', inviteEmail.toLowerCase().trim()));
-            const querySnapshot = await getDocs(q);
+            const formattedEmail = inviteEmail.toLowerCase().trim();
+            const userByEmailRef = doc(firestore, 'usersByEmail', formattedEmail);
+            const userByEmailSnap = await getDocs(query(collection(firestore, 'users'), where('email', '==', formattedEmail)));
 
-            if (querySnapshot.empty) {
+            if (userByEmailSnap.empty) {
                 toast({ variant: 'destructive', title: 'User not found', description: `No user with the email ${inviteEmail} exists.` });
                 setIsInviting(false);
                 return;
             }
 
-            const recipientDoc = querySnapshot.docs[0];
+            const recipientDoc = userByEmailSnap.docs[0];
             const recipientId = recipientDoc.id;
 
             const inviteData = {
@@ -78,7 +77,7 @@ function InviteDialog({ isOpen, onOpenChange, room }: { isOpen: boolean, onOpenC
                 ...inviteData,
                 subject: `[Sent] Invitation to ${inviteEmail} for room: ${room.name}`,
                 body: `You invited ${inviteEmail} to join the "${room.name}" study room.`,
-                type: 'sent',
+                type: 'message',
                 isRead: true,
             });
 
