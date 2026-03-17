@@ -41,7 +41,7 @@ export function ConversationList({ conversations, selectedConversation, onSelect
                 {isLoading && <div className="p-4 text-center"><Loader2 className="animate-spin"/></div>}
                 {conversations.length > 0 ? (
                     <nav className="space-y-1">
-                        {conversations.sort((a,b) => b.lastMessageTimestamp.toMillis() - a.lastMessageTimestamp.toMillis()).map(convo => {
+                        {conversations.sort((a,b) => (b.lastMessageTimestamp?.toMillis() || 0) - (a.lastMessageTimestamp?.toMillis() || 0)).map(convo => {
                             const otherParticipant = getOtherParticipant(convo);
                             return (
                                 <button
