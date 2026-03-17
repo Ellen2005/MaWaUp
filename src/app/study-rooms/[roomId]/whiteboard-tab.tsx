@@ -83,8 +83,9 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
   // Effect to cancel text input when tool changes
   useEffect(() => {
     if (tool !== 'text') {
-      setTextInput({ x: 0, y: 0, value: '', isVisible: false });
+      handleTextConfirm();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
 
   useEffect(() => {
@@ -244,13 +245,12 @@ export function WhiteboardTab({ roomId }: { roomId: string }) {
                     position: 'absolute',
                     left: textInput.x,
                     top: textInput.y,
-                    color: color,
                     width: '200px',
                     height: 'auto',
                     minHeight: '40px',
                     fontSize: '16px',
                 }}
-                className="z-20 bg-background/80 border-primary border-dashed"
+                className="z-20 bg-background/90 border-2 border-dashed border-primary"
             />
         )}
       </CardContent>

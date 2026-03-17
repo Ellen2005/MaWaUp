@@ -289,7 +289,7 @@ export default function VaultPage() {
                 </CardContent>
                  <CardFooter>
                     <p className="text-xs text-muted-foreground">
-                        Max file size: 10MB. Note: This demo stores file data directly in Firestore, which is not recommended for large files in production environments.
+                        Max file size: 10MB.
                     </p>
                 </CardFooter>
             </Card>

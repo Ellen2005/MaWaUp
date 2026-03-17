@@ -21,16 +21,8 @@ const faqItems = [
         answer: "This error occurs if the email address you entered does not belong to a registered user. Please double-check the spelling and ensure the person has a MaWaUp account. Upon signup, the app creates a special lookup record to make users discoverable by email."
     },
     {
-        question: "How do file uploads in the Knowledge Vault & Resource Library work?",
-        answer: "When you upload a file in the Knowledge Vault or contribute a Document to the library, the entire file is encoded and stored directly in the Firestore database. This allows you to download your files from any device. However, be aware that storing large files in Firestore can become expensive in a real-world, scaled application. For production use, it's recommended to integrate a dedicated file storage service like Firebase Cloud Storage."
-    },
-    {
         question: "How do I join a Study Room?",
         answer: "You can join any 'Public' room from the 'Discover Public Rooms' section on the Study Rooms page. To join a 'Private' room, you must receive an invitation from the room's administrator. Invitations appear in your 'Inbox', which you can access from the sidebar."
-    },
-    {
-        question: "Are the Whiteboard and Notes in Study Rooms collaborative?",
-        answer: "In this version of the app, the Whiteboard and Notes features are functional but not collaborative in real-time. They serve as personal scratchpads within the study room. Building real-time, multi-user collaboration for these features requires a complex backend setup (e.g., a WebSockets server) beyond the scope of this demonstration."
     },
     {
         question: "How does the Focus Zone timer work?",
@@ -103,16 +95,6 @@ export default function SupportPage() {
                                     <a href="mailto:support@mawaup.com" className="text-sm text-primary font-medium">support@mawaup.com</a>
                                 </div>
                             </div>
-                        </CardContent>
-                    </Card>
-                     <Card className="mt-6">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><Server className="h-5 w-5" /> For Developers</CardTitle>
-                            <CardDescription>Notes on manual setup for full functionality.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-2 text-sm">
-                           <p><strong className="text-primary">File Storage:</strong> This demo app stores file data directly in Firestore. For production, switch to Firebase Cloud Storage to reduce costs and improve performance.</p>
-                           <p><strong className="text-primary">Real-time Collaboration:</strong> For live whiteboards, notes, and video, integrate a service like WebRTC and a backend signaling server.</p>
                         </CardContent>
                     </Card>
                 </div>
