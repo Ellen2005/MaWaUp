@@ -24,9 +24,10 @@ export function useUser() {
         // which is a good fallback for users created before all signup logic was in place.
         const userRef = doc(firestore, 'users', user.uid);
         const userSnap = await getDoc(userRef);
+        
+        // Ensure the main user profile document exists
         if (!userSnap.exists()) {
             try {
-                // Create user profile document
                 await setDoc(userRef, {
                     name: user.displayName || 'Anonymous User',
                     email: user.email,
@@ -34,17 +35,25 @@ export function useUser() {
                     xp: 0,
                     badges: [],
                 });
-                
-                // Also create the email lookup document
-                if (user.email) {
-                    const userEmail = user.email.toLowerCase();
-                    const userByEmailRef = doc(firestore, "usersByEmail", userEmail);
+            } catch (error) {
+                console.error("Failed to create user document:", error);
+            }
+        }
+        
+        // Separately, ensure the email lookup document exists
+        if (user.email) {
+            const userEmail = user.email.toLowerCase();
+            const userByEmailRef = doc(firestore, "usersByEmail", userEmail);
+            const userByEmailSnap = await getDoc(userByEmailRef);
+
+            if (!userByEmailSnap.exists()) {
+                 try {
                     await setDoc(userByEmailRef, {
                         uid: user.uid,
                     });
-                }
-            } catch (error) {
-                console.error("Failed to create user document:", error);
+                 } catch (error) {
+                    console.error("Failed to create email lookup document:", error);
+                 }
             }
         }
       }
