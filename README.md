@@ -1,6 +1,6 @@
 # MaWaUp - Master Your Way Up
 
-Welcome to MaWaUp, an all-in-one, AI-powered academic ecosystem designed to help students organize their studies, collaborate with peers, and learn more effectively.
+This repository contains the source code for MaWaUp, an all-in-one, AI-powered academic ecosystem designed to help students organize their studies, collaborate with peers, and learn more effectively.
 
 ## Key Features
 
