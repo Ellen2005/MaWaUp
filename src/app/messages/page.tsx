@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, getDoc, doc } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, getDoc, doc, updateDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, MessageSquarePlus } from 'lucide-react';
@@ -24,6 +24,39 @@ export default function MessagesPage() {
     }, [user, firestore]);
 
     const { data: conversations, isLoading: conversationsLoading } = useCollection<Conversation>(conversationsQuery);
+
+    useEffect(() => {
+        // When the user opens the messages page, mark all their unread conversations as read.
+        if (!user || !firestore || !conversations || conversations.length === 0) return;
+
+        const markAllAsRead = () => {
+            const unreadConversations = conversations.filter(convo => {
+                if (convo.lastMessageBy === user.displayName) return false;
+                if (!convo.lastMessageTimestamp) return false;
+
+                const lastMessageTime = convo.lastMessageTimestamp.toMillis();
+                const userReadTime = convo.readStatus?.[user.uid]?.toMillis();
+
+                return !userReadTime || lastMessageTime > userReadTime;
+            });
+            
+            if (unreadConversations.length === 0) return;
+
+            const batch = unreadConversations.map(convo => {
+                const conversationRef = doc(firestore, 'conversations', convo.id);
+                return updateDoc(conversationRef, {
+                    [`readStatus.${user.uid}`]: serverTimestamp()
+                });
+            });
+
+            // Fire and forget
+            Promise.all(batch).catch(error => {
+                console.error("Error batch updating message read status:", error);
+            });
+        };
+
+        markAllAsRead();
+    }, [conversations, user, firestore]);
 
     const isLoading = userLoading || conversationsLoading;
 
